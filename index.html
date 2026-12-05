@@ -613,14 +613,14 @@ const PADS = [
     desc:'Confirmed 1.8 V serial transmit output (UART0 TX). Starts briefly at 115200 baud in BootROM/early preloader, then streams full Preloader, ATF, OP-TEE, U-Boot, Linux, and Vega 4.0.0 logs at 921600 8N1.' },
   { id:'R2C2', name:'GND', r:'0 Ω', v:'0.0 V', cls:'gnd', status:'Confirmed',
     desc:'Confirmed system ground plane return (0 Ω continuity to power jack shield and MLB mounting rings).' },
-  { id:'R2C3', name:'USB D+ / D- ?', r:'1.20 MΩ', v:'0.0 V', cls:'usb', status:'Strong Candidate',
-    desc:'Matched 1.20 MΩ unpowered impedance and 0.0 V idle voltage alongside R3C3—strong candidate for one half of the USB 2.0 differential data pair routed through the MLB common-mode choke.' },
+  { id:'R2C3', name:'VBUS / ID ?', r:'1.20 MΩ', v:'0.0 V', cls:'vbus', status:'Inferred',
+    desc:'High-impedance 0.0 V idle pad adjacent to GND and USB D+ (R3C3)—candidate for USB VBUS detect, USB_ID / OTG sense, or fixture detect.' },
   { id:'R3C1', name:'UART0 RX ?', r:'1.12 MΩ', v:'1.8 V', cls:'rx', status:'Strong Candidate',
     desc:'Shares an identical 1.12 MΩ / 1.8 V profile and parallel vertical flex trace with R2C1 (UART0 TX)—strongest candidate for 1.8 V UART0 RX (note: U-Boot reports UART input disabled in locked production builds).' },
-  { id:'R3C2', name:'VBUS / ID ?', r:'100 kΩ', v:'0.0 V', cls:'vbus', status:'Inferred',
-    desc:'Exact 100 kΩ pull-down to GND sitting at 0.0 V when no host is attached—classic USB VBUS detect, USB_ID, or test-fixture detect pin.' },
-  { id:'R3C3', name:'USB D- / D+ ?', r:'1.20 MΩ', v:'0.0 V', cls:'usb', status:'Strong Candidate',
-    desc:'Matched 1.20 MΩ / 0.0 V twin to R2C3—strong candidate for the complementary USB 2.0 differential data line.' }
+  { id:'R3C2', name:'USB D-', r:'100 kΩ', v:'0.0 V', cls:'usb', status:'Confirmed',
+    desc:'Verified USB 2.0 D- data line (paired with R3C3 USB D+ and R2C2 GND; routed through the MLB common-mode choke & ESD array).' },
+  { id:'R3C3', name:'USB D+', r:'1.20 MΩ', v:'0.0 V', cls:'usb', status:'Confirmed',
+    desc:'Verified USB 2.0 D+ data line (paired with R3C2 USB D- and R2C2 GND; routed through the MLB common-mode choke & ESD array).' }
 ];
 
 const padGrid = document.getElementById('padGrid');
