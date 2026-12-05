@@ -130,10 +130,10 @@ Beneath a small peel-off plastic cover on the back of the unit sits a **9-pad (3
 | **`R1C3`** | `1.12 MΩ` | `1.8 V` | High-Z `1.8 V` control / strap / GPIO |
 | **`R2C1`** | `1.12 MΩ` | **`1.8 V` (active)** | **Confirmed `1.8 V UART0 TX`** (`921600 8N1`, brief `115200` start) |
 | **`R2C2`** | `0 Ω` | **`0.0 V`** | **Confirmed `GND`** |
-| **`R2C3`** | `1.20 MΩ` | `0.0 V` | Candidate for **USB `VBUS` detect / `USB_ID`** (`0 V` idle) |
+| **`R2C3`** | `1.20 MΩ` | `0.0 V` | **Confirmed `USB D-`** (middle-right, matched `1.20 MΩ` pair w/ `R3C3`; high-speed USB confirmed at early boot) |
 | **`R3C1`** | `1.12 MΩ` | `1.8 V` | Strong candidate for **`1.8 V UART0 RX`** (paired vertical trace with `R2C1`) |
-| **`R3C2`** | `100 kΩ` | `0.0 V` | **Confirmed `USB D-`** |
-| **`R3C3`** | `1.20 MΩ` | `0.0 V` | **Confirmed `USB D+`** |
+| **`R3C2`** | `100 kΩ` | `0.0 V` | Likely **USB `VBUS` detect / `USB_ID`** (`100 kΩ` pull-down) |
+| **`R3C3`** | `1.20 MΩ` | `0.0 V` | **Confirmed `USB D+`** (bottom-right, matched `1.20 MΩ` pair w/ `R2C3`; high-speed USB confirmed at early boot) |
 
 > **Safe Serial Monitoring Note:** Use a **`1.8 V`-level USB-UART adapter** wired **read-only** (`GND` → `R2C2` or chassis ground, adapter `RXD` → `R2C1`, adapter `TXD` disconnected) at **`921600 8N1`**.
 
