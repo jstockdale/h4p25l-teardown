@@ -1,0 +1,734 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Teardown &amp; Hardware Audit — Amazon H4P25L (STELLA / waterton-pvt)</title>
+<meta name="description" content="Non-destructive teardown guide, annotated PCB &amp; RF maps, rear 3x3 diagnostic pinout, FCC 2A4DH-9293 summary, and Vega 4.0.0 boot log for Amazon H4P25L (MediaTek MT8169)." />
+<meta property="og:type" content="article" />
+<meta property="og:title" content="Amazon H4P25L (STELLA / MT8169) — Hardware Teardown &amp; Audit" />
+<meta property="og:description" content="Do NOT cut the rear shell! Full non-destructive teardown guide, 7 annotated PCB plates, interactive 3x3 UART/USB pinout map, and complete Vega OS 4.0.0 boot log." />
+<meta property="og:url" content="https://jstockdale.github.io/h4p25l-teardown/" />
+<meta property="og:image" content="https://jstockdale.github.io/h4p25l-teardown/images/04_mlb_front_components.png" />
+<meta name="twitter:card" content="summary_large_image" />
+<style>
+  :root {
+    --bg: #0b1120;
+    --bg-elev: #111827;
+    --bg-card: #162033;
+    --bg-hover: #1e293b;
+    --border: #263449;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --cyan: #22d3ee;
+    --blue: #60a5fa;
+    --green: #22c55e;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --purple: #c084fc;
+    --radius: 12px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  }
+  body.light {
+    --bg: #f8fafc;
+    --bg-elev: #ffffff;
+    --bg-card: #ffffff;
+    --bg-hover: #f1f5f9;
+    --border: #cbd5e1;
+    --text: #0f172a;
+    --muted: #475569;
+    --cyan: #0891b2;
+    --blue: #2563eb;
+    --green: #16a34a;
+    --amber: #d97706;
+    --red: #dc2626;
+    --purple: #9333ea;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.65;
+  }
+  a { color: var(--cyan); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code {
+    font-family: var(--mono);
+    font-size: 0.88em;
+    background: rgba(148,163,184,0.14);
+    padding: 0.15em 0.42em;
+    border-radius: 5px;
+    border: 1px solid rgba(148,163,184,0.18);
+  }
+
+  /* Layout */
+  .topbar {
+    position: sticky; top: 0; z-index: 50;
+    background: rgba(11, 17, 32, 0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 24px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  }
+  body.light .topbar { background: rgba(255, 255, 255, 0.9); }
+  .brand {
+    display: flex; align-items: center; gap: 10px;
+    font-weight: 700; font-size: 0.98rem; letter-spacing: -0.01em;
+  }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    font-family: var(--mono); font-size: 0.74rem; font-weight: 600;
+    padding: 3px 9px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--cyan);
+  }
+  .pill.amber { color: var(--amber); border-color: rgba(245,158,11,0.4); }
+  .pill.green { color: var(--green); border-color: rgba(34,197,94,0.4); }
+  .pill.red   { color: var(--red);   border-color: rgba(239,68,68,0.45); }
+  .pill.purple{ color: var(--purple);border-color: rgba(192,132,252,0.4); }
+
+  .btn {
+    cursor: pointer; font-family: var(--sans); font-size: 0.84rem; font-weight: 600;
+    padding: 7px 13px; border-radius: 8px;
+    border: 1px solid var(--border); background: var(--bg-card); color: var(--text);
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .btn:hover { background: var(--bg-hover); border-color: var(--cyan); }
+
+  .layout {
+    max-width: 1320px; margin: 0 auto;
+    display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: 32px;
+    padding: 28px 24px 80px;
+  }
+  @media (max-width: 980px) {
+    .layout { grid-template-columns: 1fr; padding: 18px 16px 64px; }
+    .sidebar { display: none; }
+  }
+
+  .sidebar {
+    position: sticky; top: 72px; align-self: start;
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 16px;
+  }
+  .sidebar h4 {
+    margin: 0 0 10px; font-size: 0.74rem; text-transform: uppercase;
+    letter-spacing: 0.08em; color: var(--muted);
+  }
+  .sidebar nav { display: flex; flex-direction: column; gap: 4px; }
+  .sidebar nav a {
+    font-size: 0.87rem; color: var(--muted); padding: 6px 10px; border-radius: 7px;
+    transition: background 0.15s, color 0.15s;
+  }
+  .sidebar nav a:hover, .sidebar nav a.active {
+    background: var(--bg-hover); color: var(--text); text-decoration: none;
+  }
+
+  /* Hero */
+  .hero {
+    background: linear-gradient(135deg, rgba(34,211,238,0.09), rgba(192,132,252,0.07) 55%, rgba(245,158,11,0.06));
+    border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px 28px 24px; margin-bottom: 24px;
+  }
+  .hero-badges { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
+  .hero h1 {
+    margin: 0 0 10px; font-size: clamp(1.6rem, 3vw, 2.25rem); line-height: 1.2; letter-spacing: -0.02em;
+  }
+  .hero p { margin: 0 0 18px; color: var(--muted); max-width: 78ch; }
+
+  .stat-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px;
+  }
+  .stat {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px;
+  }
+  .stat .k { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+  .stat .v { font-weight: 700; font-size: 0.98rem; margin-top: 2px; }
+  .stat .s { font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
+
+  /* Alerts */
+  .callout {
+    border-radius: var(--radius); padding: 14px 18px; margin: 20px 0;
+    border-left: 4px solid var(--amber);
+    background: rgba(245, 158, 11, 0.09); border-top: 1px solid rgba(245,158,11,0.22);
+    border-right: 1px solid rgba(245,158,11,0.22); border-bottom: 1px solid rgba(245,158,11,0.22);
+  }
+  .callout.danger {
+    border-left-color: var(--red); background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(239,68,68,0.25); border-left-width: 4px;
+  }
+  .callout.info {
+    border-left-color: var(--cyan); background: rgba(34, 211, 238, 0.08);
+    border-color: rgba(34,211,238,0.24); border-left-width: 4px;
+  }
+  .callout strong { display: block; margin-bottom: 4px; }
+
+  /* Sections */
+  section { margin-top: 38px; scroll-margin-top: 82px; }
+  section h2 {
+    font-size: 1.45rem; margin: 0 0 14px; padding-bottom: 8px;
+    border-bottom: 1px solid var(--border); letter-spacing: -0.015em;
+    display: flex; align-items: center; gap: 10px;
+  }
+  section h3 { font-size: 1.1rem; margin: 22px 0 10px; color: var(--cyan); }
+
+  /* Plates / Figures */
+  figure {
+    margin: 18px 0 24px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  figure img {
+    display: block; width: 100%; height: auto; cursor: zoom-in;
+    transition: opacity 0.15s;
+  }
+  figure img:hover { opacity: 0.94; }
+  figcaption {
+    padding: 10px 16px; font-size: 0.84rem; color: var(--muted);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .zoom-hint { font-family: var(--mono); font-size: 0.75rem; color: var(--cyan); }
+
+  /* Step cards */
+  .step-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px; margin-bottom: 18px;
+  }
+  .step-head {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  }
+  .step-num {
+    width: 32px; height: 32px; border-radius: 8px; flex-shrink: 0;
+    background: rgba(34,211,238,0.16); border: 1px solid var(--cyan);
+    color: var(--cyan); font-weight: 800; display: grid; place-items: center;
+    font-family: var(--mono);
+  }
+  .step-head h3 { margin: 0; color: var(--text); }
+
+  /* Tables */
+  .table-wrap {
+    overflow-x: auto; border: 1px solid var(--border); border-radius: var(--radius);
+    background: var(--bg-elev); margin: 14px 0 22px;
+  }
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+  th, td { padding: 10px 14px; text-align: left; border-bottom: 1px solid var(--border); vertical-align: top; }
+  th {
+    background: var(--bg-card); font-size: 0.76rem; text-transform: uppercase;
+    letter-spacing: 0.06em; color: var(--muted); white-space: nowrap;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(148,163,184,0.05); }
+
+  /* Interactive 3x3 Pinout Explorer */
+  .pinout-explorer {
+    display: grid; grid-template-columns: minmax(290px, 420px) 1fr; gap: 20px;
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 20px; margin: 18px 0;
+  }
+  @media (max-width: 780px) { .pinout-explorer { grid-template-columns: 1fr; } }
+  .pad-shell {
+    position: relative; padding: 18px 28px 18px 18px;
+    background: #0f172a; border: 2px solid var(--border); border-radius: 14px;
+  }
+  .notch-tag {
+    position: absolute; right: -2px; top: 50%; transform: translateY(-50%);
+    background: var(--amber); color: #0f172a; font-family: var(--mono);
+    font-size: 0.66rem; font-weight: 800; padding: 8px 4px;
+    writing-mode: vertical-rl; border-radius: 4px 0 0 4px; letter-spacing: 0.08em;
+  }
+  .pad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .pad-btn {
+    cursor: pointer; border-radius: 10px; padding: 12px 8px; text-align: center;
+    border: 2px solid var(--border); background: #162033; color: #f8fafc;
+    transition: transform 0.12s, box-shadow 0.15s, border-color 0.15s;
+  }
+  .pad-btn:hover { transform: translateY(-2px); }
+  .pad-btn.active { box-shadow: 0 0 0 3px rgba(34,211,238,0.35); }
+  .pad-btn .pid { font-family: var(--mono); font-size: 0.72rem; opacity: 0.75; }
+  .pad-btn .pname { font-weight: 800; font-size: 0.9rem; margin: 3px 0; }
+  .pad-btn .pv { font-family: var(--mono); font-size: 0.74rem; opacity: 0.9; }
+  .pad-btn.pwr  { border-color: var(--red);    background: rgba(239,68,68,0.16); }
+  .pad-btn.tx   { border-color: var(--cyan);   background: rgba(34,211,238,0.16); }
+  .pad-btn.rx   { border-color: var(--green);  background: rgba(34,197,94,0.14); }
+  .pad-btn.gnd  { border-color: #94a3b8;       background: rgba(148,163,184,0.16); }
+  .pad-btn.usb  { border-color: var(--blue);   background: rgba(96,165,250,0.14); }
+  .pad-btn.vbus { border-color: var(--amber);  background: rgba(245,158,11,0.14); }
+  .pad-btn.io   { border-color: var(--purple); background: rgba(192,132,252,0.14); }
+
+  .pad-detail {
+    display: flex; flex-direction: column; justify-content: center; gap: 10px;
+    background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 18px;
+  }
+  .pad-detail h4 { margin: 0; font-size: 1.15rem; }
+  .pad-meta { display: flex; flex-wrap: wrap; gap: 8px; }
+
+  /* Audit cards */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 780px) { .two-col { grid-template-columns: 1fr; } }
+  .audit-card {
+    background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .audit-card h3 { margin-top: 0; }
+  .audit-card ul { margin: 8px 0 0; padding-left: 18px; }
+  .audit-card li { margin-bottom: 8px; }
+
+  /* Boot chain flow */
+  .flow {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: stretch; margin: 16px 0;
+  }
+  .flow-step {
+    flex: 1 1 155px; background: var(--bg-elev); border: 1px solid var(--border);
+    border-top: 3px solid var(--cyan); border-radius: 10px; padding: 12px 14px;
+  }
+  .flow-step .stage { font-family: var(--mono); font-size: 0.72rem; color: var(--cyan); }
+  .flow-step .name { font-weight: 700; margin: 2px 0 4px; font-size: 0.94rem; }
+  .flow-step .desc { font-size: 0.8rem; color: var(--muted); }
+
+  /* Boot log viewer */
+  .log-box {
+    background: #0a0f1d; border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .log-toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 12px 14px; background: #111827; border-bottom: 1px solid var(--border);
+  }
+  .log-toolbar input {
+    flex: 1 1 200px; padding: 7px 11px; border-radius: 7px;
+    border: 1px solid var(--border); background: #0b1120; color: #f8fafc;
+    font-family: var(--mono); font-size: 0.84rem;
+  }
+  .chip {
+    cursor: pointer; font-family: var(--mono); font-size: 0.74rem; font-weight: 600;
+    padding: 5px 10px; border-radius: 999px; border: 1px solid #334155;
+    background: #1e293b; color: #cbd5e1;
+  }
+  .chip.active, .chip:hover { border-color: var(--cyan); color: #ffffff; background: rgba(34,211,238,0.18); }
+  .log-pre {
+    margin: 0; padding: 14px 16px; max-height: 520px; overflow: auto;
+    font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; color: #e2e8f0;
+    white-space: pre;
+  }
+  .log-ln { color: #64748b; user-select: none; margin-right: 12px; display: inline-block; width: 4ch; text-align: right; }
+  .log-hl { background: rgba(245,158,11,0.3); color: #fef08a; border-radius: 2px; }
+  .log-status { font-family: var(--mono); font-size: 0.76rem; color: #94a3b8; margin-left: auto; }
+
+  /* Lightbox */
+  .lightbox {
+    display: none; position: fixed; inset: 0; z-index: 1000;
+    background: rgba(2, 6, 23, 0.92); backdrop-filter: blur(6px);
+    padding: 24px; align-items: center; justify-content: center; flex-direction: column; gap: 12px;
+  }
+  .lightbox.open { display: flex; }
+  .lightbox img { max-width: 96vw; max-height: 86vh; border-radius: 10px; border: 1px solid #334155; }
+  .lightbox .lb-cap { color: #e2e8f0; font-size: 0.92rem; text-align: center; max-width: 900px; }
+  .lightbox .lb-close {
+    position: fixed; top: 18px; right: 24px; cursor: pointer;
+    background: #1e293b; color: #f8fafc; border: 1px solid #475569;
+    border-radius: 8px; padding: 6px 14px; font-weight: 700;
+  }
+
+  footer {
+    margin-top: 56px; padding-top: 20px; border-top: 1px solid var(--border);
+    font-size: 0.84rem; color: var(--muted); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span>Amazon H4P25L Teardown</span>
+    <span class="pill">FCC 2A4DH-9293</span>
+    <span class="pill purple">STELLA MLB V5.0</span>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;">
+    <a class="btn" href="#bootlog">Jump to Boot Log</a>
+    <button class="btn" id="themeBtn" type="button">Light / Dark</button>
+  </div>
+</header>
+
+<div class="layout">
+  <aside class="sidebar">
+    <h4>Contents</h4>
+    <nav id="toc">
+      <a href="#overview">Overview &amp; Specs</a>
+      <a href="#disassembly">Disassembly Guide</a>
+      <a href="#mlb">Main Logic Board</a>
+      <a href="#interconnects">Display &amp; Interconnects</a>
+      <a href="#pinout">3×3 Rear Flex Pinout</a>
+      <a href="#bom">Complete BOM</a>
+      <a href="#fcc">FCC &amp; RF Summary</a>
+      <a href="#bootchain">Boot Chain &amp; Audit</a>
+      <a href="#bootlog">Full Boot Log (1,278 lines)</a>
+    </nav>
+  </aside>
+
+  <main>
+    <div class="hero" id="overview">
+      <div class="hero-badges">
+        <span class="pill">Model: H4P25L</span>
+        <span class="pill">FCC ID: 2A4DH-9293</span>
+        <span class="pill purple">MLB: STELLA V5.0</span>
+        <span class="pill green">DT: waterton-pvt</span>
+        <span class="pill amber">OS: Vega 4.0.0</span>
+      </div>
+      <h1>Amazon H4P25L Electronic Display — Full Hardware Teardown &amp; Defensive Audit</h1>
+      <p>
+        Complete non-destructive disassembly guide, annotated PCB &amp; RF mapping, FCC filing breakdown,
+        canonical rear 3×3 diagnostic flex pinout, and verified serial boot telemetry for Amazon's
+        MediaTek <code>MT8169</code> digital display platform (<code>STELLA MLB V5.0</code> / <code>waterton-pvt</code>).
+      </p>
+      <div class="stat-grid">
+        <div class="stat"><div class="k">SoC</div><div class="v">MediaTek MT8169</div><div class="s">6× Cortex-A55 · Mali-G52 · Acenna NPU</div></div>
+        <div class="stat"><div class="k">Memory / Storage</div><div class="v">2 GiB / 8 GB</div><div class="s">SK Hynix LPDDR4X · eMMC w/ RPMB</div></div>
+        <div class="stat"><div class="k">Display Panel</div><div class="v">800 × 1280 TDDI</div><div class="s">FocalTech FT8201 · MIPI-DSI 504 Mbps</div></div>
+        <div class="stat"><div class="k">Wireless</div><div class="v">MT7653BSN (GSD)</div><div class="s">1×1 Wi-Fi 5 + BT 5.0 · Dual PCB PIFA</div></div>
+        <div class="stat"><div class="k">Power &amp; Audio</div><div class="v">12 V · TAS5805M</div><div class="s">MT6357 + RT5150 PMICs · Stereo Class-D</div></div>
+        <div class="stat"><div class="k">Enclosure Screws</div><div class="v">10× T8H Torx</div><div class="s">Hidden under front white matting</div></div>
+      </div>
+    </div>
+
+    <div class="callout danger">
+      <strong>CRITICAL TEARDOWN WARNING — Do Not Cut or Pry the Rear Shell!</strong>
+      All 10 enclosure screws (Security Torx <code>T8H</code>) are hidden underneath the <strong>white cosmetic matting on the front face</strong> (behind the heavily glued outer black bezel/molding).
+      Start from the front frame and matting so you can open the device cleanly with zero housing damage.
+    </div>
+
+    <section id="disassembly">
+      <h2>1. Non-Destructive Disassembly Guide</h2>
+      <p><strong>Tools needed:</strong> Security Torx <code>T8H</code> (<code>TR8</code>) driver, heat gun or hair dryer (~60–70 °C), thin plastic picks/spudgers, and optional 99% IPA applied very sparingly away from display backlight edges.</p>
+
+      <div class="step-card">
+        <div class="step-head"><div class="step-num">1–2</div><h3>Heat &amp; Remove Glued Black Frame, Then Lift White Matting</h3></div>
+        <ol>
+          <li>Disconnect the <code>12 V</code> DC power adapter completely.</li>
+          <li><strong>Remove the outer black bezel / picture-frame molding (requires heat):</strong> This frame is heavily glued and very difficult to remove. Apply sustained gentle heat (~60–70 °C) around the perimeter and work slowly with sturdy plastic picks/spudgers to break the adhesive without cracking the frame. <strong>Be especially careful near the top center edge:</strong> a <strong>two-microphone daughterboard</strong> is attached to the bezel and mates with the 6-pin pogo connector there.</li>
+          <li><strong>Carefully pry &amp; peel the white cosmetic matting (heat optional):</strong> Once the black molding is off, carefully pry the white matting away from the frame and peel it off slowly (heat can help, though it is unnecessary). Keep clear of the inner display edge and watch the <strong>6-pin bezel microphone pogo connector</strong> at the top center.</li>
+        </ol>
+        <figure>
+          <img src="images/01_front_frame_and_matting.png" alt="Step 1 and 2: Front Bezel and Glued Cosmetic Matting" />
+          <figcaption><span>Front disassembly sequence: heat and pry the heavily glued black outer molding first, then carefully pry and peel the white matting (heat optional).</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+        </figure>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head"><div class="step-num">3</div><h3>Remove All 10 Hidden Security Torx (<code>T8H</code>) Perimeter Screws</h3></div>
+        <p>With the black bezel and white matting removed, all <strong>10 perimeter <code>T8H</code> screws</strong> are exposed around the black front chassis (4 across the top flanking the Ambient Light Sensor window &amp; 6-pin bezel microphone pogo connector, 1 on each side, and 4 across the bottom flanking the bottom dock/power contacts).</p>
+        <figure>
+          <img src="images/02_hidden_perimeter_screws.png" alt="Step 3: 10x Hidden Security Torx T8H Perimeter Screws" />
+          <figcaption><span>Exact locations of all 10 hidden T8H perimeter screws, ALS optical cutout, and edge contacts.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+        </figure>
+      </div>
+
+      <div class="step-card">
+        <div class="step-head"><div class="step-num">4</div><h3>Separate Rear Housing &amp; Disconnect Internal Ribbons</h3></div>
+        <p>Lift the rear housing carefully—the wide central black <strong>LCD MIPI-DSI FPC ribbon</strong> bridges the Main Logic Board over the magnetic mount plate down to the display's 20-pin rear receptacle. Unlatch the ZIF connector before pulling the halves fully apart.</p>
+        <figure>
+          <img src="images/03_internal_overview.png" alt="Step 4: Internal Layout Overview" />
+          <figcaption><span>Full rear internal layout: STELLA MLB V5.0, stereo speakers SPK A/B, magnetic mount plate, ALS+POGO &amp; DC daughterboards, E-SST RFID tag, and LCD ribbon.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section id="mlb">
+      <h2>2. Main Logic Board (<code>STELLA MLB V5.0</code>)</h2>
+      <div class="callout info">
+        <strong>No Need to Remove the Soldered EMI Shields:</strong>
+        The two silver EMI cans on the front of the MLB appear to be one-piece soldered shields. All underlying silicon (<code>MT8169</code>, <code>MT6357</code>, 2 GiB SK Hynix LPDDR4X, and 8 GB eMMC) was confirmed directly from read-only serial boot telemetry without desoldering either can.
+      </div>
+
+      <h3>Front Side — Compute, Power, Audio &amp; RF Silicon</h3>
+      <figure>
+        <img src="images/04_mlb_front_components.png" alt="Main Logic Board Front Side Component Map" />
+        <figcaption><span>STELLA MLB V5.0 front: TI TAS5805M stereo amp, Richtek RT5150 PMIC, MT8169 + 2 GiB LPDDR4X shield, 8 GB eMMC shield, GSD WCT29M1001 (MT7653BSN), and etched Ant 1 / Ant 0 PIFAs.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+      </figure>
+
+      <h3>Back Side — Headers, Decoupling &amp; PCB PIFA Geometry</h3>
+      <figure>
+        <img src="images/05_mlb_back_features.png" alt="Main Logic Board Back Side Features" />
+        <figcaption><span>STELLA MLB V5.0 rear: PN 30-STEMLB-00 (date code 3126 / Aug 2026), unpopulated 2×5 SMD header, SoC backside decoupling, MP3318 backlight stage, and dual PCB PIFA antennas.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+      </figure>
+    </section>
+
+    <section id="interconnects">
+      <h2>3. Display Panel &amp; Lower-Right MLB Interconnect</h2>
+      <p>The bonded front panel is a <strong>FocalTech <code>FT8201</code> TDDI</strong> (integrated touch + display) <code>800 × 1280</code> MIPI-DSI module driven at <code>504 Mbps</code>—matching the form factor of an 8&Prime; Fire tablet display. On the lower-right corner of the MLB below <code>SPK B</code>, the 20-pin <code>MLB</code> flex routes through a common-mode choke &amp; ESD diode array (differential USB protection) and a <code>10 µH</code> regulator stage.</p>
+      <figure>
+        <img src="images/07_lcd_and_mlb_interconnect.png" alt="Display Panel Rear FPC and MLB Lower-Right Interconnect" />
+        <figcaption><span>Left: 20-pin LCD panel rear receptacle and housing barcode STELFCMFHYM1 (Aug 19, 2026). Right: SPK B header, USB common-mode choke/ESD cluster, and 20-pin MLB interconnect.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+      </figure>
+    </section>
+
+    <section id="pinout">
+      <h2>4. Rear 3×3 Diagnostic Flex Port Pinout</h2>
+      <p>Accessible under a peel-off rear sticker (without opening the glued frame) is a <strong>3×3 (9-pad) gold-plated amber Kapton FPC diagnostic port</strong> with top/bottom alignment holes and a right-side keying notch. Click any pad below to inspect its measured resistance, powered voltage, and function.</p>
+
+      <div class="pinout-explorer">
+        <div class="pad-shell">
+          <div class="notch-tag">NOTCH</div>
+          <div class="pad-grid" id="padGrid"></div>
+        </div>
+        <div class="pad-detail" id="padDetail"></div>
+      </div>
+
+      <figure>
+        <img src="images/06_rear_9pin_flex_pinout.png" alt="Rear 3x3 Diagnostic Flex Port Canonical Pinout Map" />
+        <figcaption><span>Printable reference plate: physical photo (keying notch on RIGHT) paired with measured unpowered resistances and powered DC voltages.</span><span class="zoom-hint">Click image to zoom</span></figcaption>
+      </figure>
+    </section>
+
+    <section id="bom">
+      <h2>5. Complete Hardware BOM</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Subsystem</th><th>Part / Marking</th><th>Confirmed Technical Details</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Main SoC</strong></td><td><code>MediaTek MT8169</code></td><td>6× ARM Cortex-A55 (<code>MIDR 0x411fd050</code>), 64-bit ARMv8.2-A (ATF/U-Boot AArch64 → 32-bit ARMv7 Linux 5.4.86), Mali-G52 GPU (<code>/dev/dri/card0</code>), MDP/VPU/VCU, Acenna NPU (64 MiB CMA), SPM/SSPM/SCP.</td></tr>
+            <tr><td><strong>RAM</strong></td><td>SK Hynix LPDDR4X</td><td><strong>2 GiB</strong> (<code>0x80000000</code>, MRR Vendor 6 / Rev 808), dual-channel (CH0+CH1), 1 rank, calibrated up to <code>3732 MT/s</code>. Pink thermal pad under main shield.</td></tr>
+            <tr><td><strong>Flash Storage</strong></td><td>8 GB eMMC</td><td><code>7457 MB</code> (15,273,600 × 512 B sectors, 52 MHz, <code>mmc@11230000</code>), A/B slots, RPMB active (<code>wc=47</code>). Small square shield above Wi-Fi.</td></tr>
+            <tr><td><strong>Primary PMIC</strong></td><td><code>MediaTek MT6357</code></td><td><code>CHIP Code = 0x5730</code> via PWRAP.</td></tr>
+            <tr><td><strong>Secondary PMIC</strong></td><td><code>Richtek RT5150</code></td><td>Unshielded 32-pin QFN (marked <code>GM=DC 825</code>) inside left fence with 4 buck inductors (<code>rt5150</code> / <code>ma5150_enable_channel</code>).</td></tr>
+            <tr><td><strong>Display &amp; Touch</strong></td><td><code>FocalTech FT8201</code> TDDI</td><td><code>jlt_waterton_ft8201_desc</code> — <code>800 × 1280</code> MIPI-DSI @ <code>504 Mbps</code> (<code>pixel_clock: 79007 kHz</code>, <code>htotal: 905</code>, <code>vtotal: 1455</code>).</td></tr>
+            <tr><td><strong>Backlight Driver</strong></td><td><code>MPS MP3318</code></td><td><code>disp_pwm_gpio=0x10</code>, <code>period_ns=48076</code> (~20.8 kHz PWM).</td></tr>
+            <tr><td><strong>Wi-Fi / Bluetooth</strong></td><td><code>GSD WCT29M1001</code> (<code>MT7653BSN</code>)</td><td>SDIO 3.0 1×1 Wi-Fi 5 (<code>802.11a/b/g/n/ac</code>) + Bluetooth 5.0 (BR/EDR + BLE 1M/2M PHY). Loaded by <code>mt7663_drv_insmod</code>.</td></tr>
+            <tr><td><strong>RF Antennas</strong></td><td>Dual Etched PCB PIFA</td><td><code>Ant 0</code> (BT/BLE, <code>2.77 dBi</code>) &amp; <code>Ant 1</code> (Wi-Fi 2.4G <code>3.90 dBi</code> / 5G <code>3.50–4.13 dBi</code>), soldered feed points, simultaneous <code>COTX</code>.</td></tr>
+            <tr><td><strong>Audio Amp</strong></td><td><code>TI TAS5805M</code> (<code>5805</code>)</td><td>28-pin HTSSOP stereo closed-loop Class-D (I²S/I²C, DT <code>ti-amp</code>) + 4× 10 µH inductors + 2× 220 µF caps → <code>SPK A</code> &amp; <code>SPK B</code>.</td></tr>
+            <tr><td><strong>Daughterboards</strong></td><td>ALS / DC / Top Strip</td><td>Bezel: <strong>2-microphone daughterboard</strong> (mates to top 6-pin pogo). Left: <code>ALS POGO</code> (ambient light sensor + 6-pin bezel mic pogo). Right: <code>ST/MT DC BD V5.0</code> (<code>PN: 31-101772-03</code>, 12 V input). Top: button/LED strip.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="fcc">
+      <h2>6. FCC Regulatory &amp; RF Summary (<code>2A4DH-9293</code>)</h2>
+      <p>Certified as a non-modular composite stationary display (MPE ≥ 20 cm, granted <strong>2026-09-15</strong> by UL Verification Services, tested by Sporton Shenzhen). Short-Term Confidentiality on FCC internal/external photos expires <strong>2027-03-14</strong>.</p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Radio</th><th>Frequency Range</th><th>Bandwidth</th><th>Conducted Power</th><th>Antenna / Peak Gain</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>BLE (1M / 2M)</strong></td><td>2402 – 2480 MHz</td><td>1 / 2 MHz</td><td>0.0046 W (6.59 dBm)</td><td>Ant 0 · PCB PIFA · 2.77 dBi</td></tr>
+            <tr><td><strong>Bluetooth BR/EDR</strong></td><td>2402 – 2480 MHz</td><td>79 ch FHSS</td><td>0.021 W (13.22 dBm peak)</td><td>Ant 0 · PCB PIFA · 2.77 dBi</td></tr>
+            <tr><td><strong>Wi-Fi 2.4 GHz</strong></td><td>2412 – 2472 MHz (Ch 1–13)</td><td>20 MHz only</td><td>0.337 W peak / 18.3 dBm (11b) &amp; 17.3 dBm (HT20) avg</td><td>Ant 1 · PCB PIFA · 3.90 dBi</td></tr>
+            <tr><td><strong>Wi-Fi 5 GHz (U-NII-1/2A/2C/3)</strong></td><td>5180 – 5825 MHz (DFS client)</td><td>20 / 40 / 80 MHz</td><td>0.047 – 0.051 W (~16.7–17.1 dBm)</td><td>Ant 1 · PCB PIFA · 3.50 – 4.13 dBi</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p style="color:var(--muted);font-size:0.9rem;">
+        <strong>Absent radios:</strong> No Zigbee/Thread (802.15.4), no 900 MHz Sidewalk, no Wi-Fi 6/6E, no mmWave radar, no NFC/UWB.
+        <strong>E-label path:</strong> <code>Settings &gt; Legal and Compliance &gt; Regulatory Information</code>.
+        Long-term confidential exhibits include <code>confidential_SW Security_FCC</code> (KDB 594280 D02).
+      </p>
+    </section>
+
+    <section id="bootchain">
+      <h2>7. Boot Chain &amp; Defensive Audit</h2>
+      <div class="flow">
+        <div class="flow-step"><div class="stage">STAGE 1</div><div class="name">Preloader / LK</div><div class="desc">MT6357 + RT5150, LPDDR4X 3732 MT/s, RSA-2048-PSS check on uboot_a &amp; tee_a</div></div>
+        <div class="flow-step"><div class="stage">STAGE 2</div><div class="name">ATF BL31 + OP-TEE</div><div class="desc">BL31 v1.6(debug), DEVAPC bus/debugsys lock, OP-TEE 3.10 Rollback TA + RPMB</div></div>
+        <div class="flow-step"><div class="stage">STAGE 3</div><div class="name">U-Boot 2020.10</div><div class="desc">AArch64, IDME v2.x, FT8201 DSI init, signed FIT (waterton-pvt, fdt-5), locked UART</div></div>
+        <div class="flow-step"><div class="stage">STAGE 4</div><div class="name">Linux 5.4.86</div><div class="desc">32-bit ARMv7 SMP, dm-verity RO rootfs (/dev/mmcblk0p15), SMACK LSM, disk encryption</div></div>
+        <div class="flow-step"><div class="stage">STAGE 5</div><div class="name">Vega OS 4.0.0</div><div class="desc">systemd 250.4, Weston Wayland, PuffinApp, Avahi mDNS, SWUpdate, ttyS0 getty</div></div>
+      </div>
+
+      <div class="two-col">
+        <div class="audit-card">
+          <h3 style="color:var(--green);">Strong Controls Confirmed Active</h3>
+          <ul>
+            <li><strong>Hardware Verified Boot:</strong> <code>secboot_enabled=1</code>, <code>prod_device=1</code>, <code>kernel_unlocked=false</code>; <code>sha256,rsa2048,pss</code> enforced across every image.</li>
+            <li><strong>Hardware Anti-Rollback:</strong> eFuse counters locked (<code>LK=4, TEE=10, UBOOT=2, SPM=1, SSPM=1</code>) + OP-TEE RollbackProtection TA + eMMC RPMB (<code>wc=47</code>).</li>
+            <li><strong>Bus &amp; Debug Locking:</strong> ATF BL31 locks <code>DEVAPC</code> (<code>lock debugsys reg...SUCCESS</code>).</li>
+            <li><strong>OS Integrity &amp; MAC:</strong> <code>dm-verity</code> enabled on read-only rootfs, disk encryption initialized, and <code>SMACK</code> LSM policies active.</li>
+            <li><strong>Locked Bootloader:</strong> <code>[FOS_FLAGS] uart disabled in locked production devices</code> (no interactive U-Boot prompt).</li>
+          </ul>
+        </div>
+        <div class="audit-card">
+          <h3 style="color:var(--amber);">Defensive Audit Observations</h3>
+          <ul>
+            <li><strong>Unsealed External 3×3 Flex:</strong> Peel-off rear cover exposes <code>+12 V</code>, <code>GND</code>, active <code>1.8 V</code> UART, and USB lines without opening the case.</li>
+            <li><strong>Verbose Production Console:</strong> Despite <code>printk.disable_uart=1</code>, Preloader/LK, <code>BL31 v1.6(debug)</code>, OP-TEE debug logs, U-Boot, <code>earlycon</code>, systemd, and <code>ttyS0</code> login all stream at <code>921600 8N1</code>.</li>
+            <li><strong>Cold-Boot USB Poll Window:</strong> <code>WITH_USB_DOWNLOAD</code> / <code>usbfbtool_init()</code> briefly pulls up USB <code>D+</code> on every boot.</li>
+            <li><strong>Userspace Hygiene:</strong> <code>adbd</code> cycles through start/stop retries during boot; <code>nvram_daemon</code> logs repeated <code>Permission denied</code> errors; <code>debugfs</code>/<code>tracefs</code> are mounted and <code>Avahi mDNS</code> runs on LAN.</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="bootlog">
+      <h2>8. Complete Serial Boot Log (<code>921600 8N1</code>)</h2>
+      <p>Read-only capture from <code>R2C1</code> (<code>UART0 TX</code>) at <code>921600 8N1</code> (ANSI escape codes stripped). Use the search box or quick-filter pills to jump straight to any subsystem.</p>
+      <div class="log-box">
+        <div class="log-toolbar">
+          <input id="logSearch" type="text" placeholder="Filter boot log (e.g. MT8169, ft8201, RT5150, rollback, verity)..." />
+          <button class="chip active" data-q="">All</button>
+          <button class="chip" data-q="PMIC|RT5150|MT6357|ma5150">PMIC</button>
+          <button class="chip" data-q="eMMC|DRAMC|dram_rank|3732|mmc@">DRAM/eMMC</button>
+          <button class="chip" data-q="ft8201|dsi|mp3318|backlight|800x1280">Display</button>
+          <button class="chip" data-q="secboot|rsa2048|Rollback|ANTI-ROLLBACK|DEVAPC|verity|Smack|amzn_unlock|FOS_FLAGS">Security</button>
+          <button class="chip" data-q="U-Boot|MT8169|Waterton|ti-amp">U-Boot/SoC</button>
+          <button class="chip" data-q="Vega|weston|mt7663|Avahi|Android Debug|nvram_daemon">Vega/Systemd</button>
+          <button class="btn" id="copyLogBtn" type="button" style="padding:5px 10px;font-size:0.76rem;">Copy Log</button>
+          <span class="log-status" id="logStatus">1,278 lines</span>
+        </div>
+        <pre class="log-pre" id="logPre"></pre>
+      </div>
+    </section>
+
+    <footer>
+      <span>Amazon H4P25L (<code>FCC 2A4DH-9293</code> · <code>STELLA MLB V5.0</code> · <code>waterton-pvt</code>) Hardware Teardown &amp; Audit</span>
+      <span>Captured &amp; compiled 2026-12-04</span>
+    </footer>
+  </main>
+</div>
+
+<div class="lightbox" id="lightbox" role="dialog" aria-modal="true">
+  <button class="lb-close" id="lbClose" type="button">Close (Esc)</button>
+  <img id="lbImg" src="" alt="" />
+  <div class="lb-cap" id="lbCap"></div>
+</div>
+
+<script>
+// Theme toggle
+const themeBtn = document.getElementById('themeBtn');
+themeBtn.addEventListener('click', () => document.body.classList.toggle('light'));
+
+// Interactive 3x3 Pinout Data (Keying Notch on RIGHT)
+const PADS = [
+  { id:'R1C1', name:'1.8 V Ref?', r:'22 kΩ', v:'1.8 V', cls:'io', status:'Inferred',
+    desc:'Lower unpowered resistance to GND (22 kΩ) alongside steady 1.8 V when powered is typical for a 1.8 V reference rail (VDD_1V8 for a factory jig level-shifter) or a strongly pulled-up control line.' },
+  { id:'R1C2', name:'+12.0 V (VIN)', r:'53 kΩ', v:'12.0 V', cls:'pwr', status:'Confirmed',
+    desc:'Direct main wall-adapter supply rail (+12.0 V DC). Exercise extreme caution when probing adjacent 1.8 V pads—bridging R1C2 to R2C1 or R1C1 will damage the SoC or USB-UART adapter.' },
+  { id:'R1C3', name:'1.8 V I/O', r:'1.12 MΩ', v:'1.8 V', cls:'io', status:'Inferred',
+    desc:'High-impedance 1.8 V SoC I/O line (possible active-low reset, power-key, or factory test strap).' },
+  { id:'R2C1', name:'UART0 TX', r:'1.12 MΩ', v:'1.8 V (active)', cls:'tx', status:'Confirmed',
+    desc:'Confirmed 1.8 V serial transmit output (UART0 TX). Starts briefly at 115200 baud in BootROM/early preloader, then streams full Preloader, ATF, OP-TEE, U-Boot, Linux, and Vega 4.0.0 logs at 921600 8N1.' },
+  { id:'R2C2', name:'GND', r:'0 Ω', v:'0.0 V', cls:'gnd', status:'Confirmed',
+    desc:'Confirmed system ground plane return (0 Ω continuity to power jack shield and MLB mounting rings).' },
+  { id:'R2C3', name:'USB D+ / D- ?', r:'1.20 MΩ', v:'0.0 V', cls:'usb', status:'Strong Candidate',
+    desc:'Matched 1.20 MΩ unpowered impedance and 0.0 V idle voltage alongside R3C3—strong candidate for one half of the USB 2.0 differential data pair routed through the MLB common-mode choke.' },
+  { id:'R3C1', name:'UART0 RX ?', r:'1.12 MΩ', v:'1.8 V', cls:'rx', status:'Strong Candidate',
+    desc:'Shares an identical 1.12 MΩ / 1.8 V profile and parallel vertical flex trace with R2C1 (UART0 TX)—strongest candidate for 1.8 V UART0 RX (note: U-Boot reports UART input disabled in locked production builds).' },
+  { id:'R3C2', name:'VBUS / ID ?', r:'100 kΩ', v:'0.0 V', cls:'vbus', status:'Inferred',
+    desc:'Exact 100 kΩ pull-down to GND sitting at 0.0 V when no host is attached—classic USB VBUS detect, USB_ID, or test-fixture detect pin.' },
+  { id:'R3C3', name:'USB D- / D+ ?', r:'1.20 MΩ', v:'0.0 V', cls:'usb', status:'Strong Candidate',
+    desc:'Matched 1.20 MΩ / 0.0 V twin to R2C3—strong candidate for the complementary USB 2.0 differential data line.' }
+];
+
+const padGrid = document.getElementById('padGrid');
+const padDetail = document.getElementById('padDetail');
+
+function selectPad(idx) {
+  const p = PADS[idx];
+  document.querySelectorAll('.pad-btn').forEach((b, i) => b.classList.toggle('active', i === idx));
+  const badgeCls = p.cls === 'pwr' ? 'red' : p.cls === 'tx' ? '' : p.cls === 'rx' ? 'green' : p.cls === 'vbus' ? 'amber' : 'purple';
+  padDetail.innerHTML = `
+    <div class="pad-meta">
+      <span class="pill ${badgeCls}">${p.id}</span>
+      <span class="pill ${p.status === 'Confirmed' ? 'green' : 'amber'}">${p.status}</span>
+    </div>
+    <h4>${p.name}</h4>
+    <div class="pad-meta">
+      <span class="pill">Unpowered to GND: ${p.r}</span>
+      <span class="pill">Powered DC: ${p.v}</span>
+    </div>
+    <p style="margin:4px 0 0;color:var(--muted);font-size:0.92rem;">${p.desc}</p>
+  `;
+}
+
+PADS.forEach((p, i) => {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'pad-btn ' + p.cls;
+  btn.innerHTML = `<div class="pid">${p.id}</div><div class="pname">${p.name}</div><div class="pv">${p.v}</div>`;
+  btn.addEventListener('click', () => selectPad(i));
+  padGrid.appendChild(btn);
+});
+selectPad(3); // Default to confirmed R2C1 UART0 TX
+
+// Lightbox for all figure images
+const lb = document.getElementById('lightbox');
+const lbImg = document.getElementById('lbImg');
+const lbCap = document.getElementById('lbCap');
+document.querySelectorAll('figure img').forEach(img => {
+  img.addEventListener('click', () => {
+    lbImg.src = img.src;
+    lbImg.alt = img.alt;
+    const cap = img.closest('figure').querySelector('figcaption span');
+    lbCap.textContent = cap ? cap.textContent : img.alt;
+    lb.classList.add('open');
+  });
+});
+document.getElementById('lbClose').addEventListener('click', () => lb.classList.remove('open'));
+lb.addEventListener('click', e => { if (e.target === lb) lb.classList.remove('open'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+
+// Searchable Boot Log Viewer
+const BOOT_LINES = ["id=1, addr: 8, I2C_ACKERR", "I2C structure:", "id=1,dma_en=0,auto_restart=0,poll_en=1,op=1", "irq_stat=3,source_clk=124800,clk_div=1,speed=400", "filter_msg=0,msg_complete=0,addr=8", "mode=0,irqnr=8a,ltiming_reg=0,high_speed_reg=0", "con_num=0,delay_len=0,ext_time=0,scl_ratio=0", "hs_scl_ratio=0,scl_mis_comp=0,sta_stop_time=0", "hs_sta_stop_time=0,sda_time=0", "I2C base address 0xffff000001608000", "I2C register:", "SLAVE_ADDR=0x10,INTR_MASK=0x3fc,INTR_STAT=0x3", "CONTROL=0x28,HTIMING=0x229,LTIMING=0xbd,HS=0x0", "TRANSFER_LEN=0x2,TRANSAC_LEN=0x1,DELAY_LEN=0x2", "START=0x0,EXT_CONF=0x5e01,IO_CONFIG=0x3", "FIFO_STAT=0x441,FIFO_THRESH=0xf00,HFIFO_DATA=0x0", "DEBUGSTAT=300,TRANSFER_LEN_AUX=0,CLOCK_DIV=0", "DATA_TIMING=0xf, LOCK_CHANNEL=0x0", "DMA base address 0xffff000000800200", "I2C DMA register:", "OFFSET_DMA_TX_MEM_ADDR=0x0,OFFSET_DMA_RX_MEM_ADDR=0x0", "OFFSET_DMA_TX_LEN=0x0,OFFSET_DMA_RX_LEN=0x0", "OFFSET_DMA_CON=0x8,OFFSET_DMA_EN=0x0", "OFFSET_DMA_INT_EN=0x0,OFFSET_DMA_INT_FLAG=0x0", "mtk_i2c_write fails(-6).", "amzn_cpld_reset_reg_i2c: failed to write CPLD REG_I2C", "pll init start...", "pll init done", "cpu mux init start...", "cpu mux init done", "top mux init start...", "top mux init done", "mtcmos init start...", "mtcmos init done", "subsys cg init start...", "subsys cg init done", "cpu_freq = 1279992 KHz", "cpu_bus_freq = 799956 KHz", "bus_freq = 156000 KHz", "dcm init start...", "dcm init done", "[pwm_init] Init Start..................", "[PWRAP] First Valid Sampling Clock Found!!!", "[PWRAP] si_en_sel = 0, si_ck_sel = 1", "[PWRAP] si_sample_ctrl = 20, rdata = 5aa5", "[PWRAP] Data Boundary is Found !!!", "[PWRAP] si_dly = 5, rdata = 4804", "[PWRAP] si_sample_ctrl=0x20(before)", "[PWRAP] si_sample_ctrl=0x40(after)(non-FPGA)", "[PWRAP] SI Strobe Calibration For PMIC 0 Done", "[PWRAP] si_sample_ctrl = 40, si_dly = 5", "[PWRAP] Read Test pass, return_value = 0x0", "[PWRAP] Write Test pass", "[PWRAP] REC_CMD0:0x0 (The last one adr)", "[PWRAP] REC_WDATA0:0x0 (The last one wdata)", "[PWRAP] REC_CMD1:0x0 (The second-last adr)", "[PWRAP] REC_WDATA1:0x0 (The second-last wdata)", "[PWRAP] REC_CMD2:0x0 (The third-last adr)", "[PWRAP] REC_WDATA2:0x0 (The third-last wdata)", "[PMIC]Preloader Start", "[PMIC]MT6357 CHIP Code = 0x5730", "[PMIC]POWER_HOLD :0x1", "[PMIC]TOP_RST_STATUS[0x152]=0x0", "[PMIC]PONSTS[0xc]=0x4", "[PMIC]POFFSTS[0xe]=0x0", "[PMIC]PGSTATUS0[0x14]=0xfffe", "[PMIC]PSOCSTATUS[0x16]=0x0", "[PMIC]BUCK_OC_SDN_STATUS[0x1434]=0x0", "[PMIC]BUCK_OC_SDN_EN[0x1444]=0x1e9f", "[PMIC]THERMALSTATUS[0x18]=0x0", "[PMIC]STRUP_CON4[0xa1c]=0x0", "[PMIC]TOP_RST_MISC[0x14c]=0x200", "[PMIC]TOP_CLK_TRIM[0x38e]=0x6ac0", "[pmic_check_rst] PORSTB", "[PMIC]just_rst = 0", "No EFUSE SW Load", "[PMIC]pmic_wdt_set Reg[0x14c]=0x221", "[PMIC]Init done", "[PMIC] rt5150 disable power key long press shutdown done", "[PMIC] mt6357 disable power key long press shutdown done", "[PMIC] pmic_init_setting end. v180104", "[PMIC] Reg[0xb9a] = 0x41", "ma5150_enable_channel[68], ch=4, en=1", "ma5150_enable_channel[94], after: 0x3e", "enter ma5150_enable_poweroff_sequence", "scp init vcore level = 8 ", "[DDR Reserve] ddr reserve mode not be enabled yet", "RGU STA: 0", "RGU MODE: 4d", "RGU LENGTH: ffe0", "RGU INTERVAL: fff", "RGU SWSYSRST: 1000", "RGU LATCH_CTL: 0", "RGU NONRST_REG: 0", "RGU NONRST_REG2: 0", "RGU DEBUG_CTL: 200f1", "Set NONRST_REG to 0x0", "Initial setting for PIR sensor", "Initial setting for UART USB MUX", "Initial setting for PD QC chip", "Initial setting for Privacy MIC INT", "Initial setting for RT5150 PMIC", "Initial setting for VUSB YETI current sense", "Initial setting for Audio DAC current sense", "Initial setting for system buck current sense", "Initial setting for Lora", "Initial setting for otg ID", "target_gpio_init done", "mt_gpio_init done ", "RTC 32K mode setting wrong. Enter first boot/recovery. ", "sdmmc_init enter", "[eMMC/SD] Size: 7457 MB, Max.Speed: 52000 kHz, blklen(512), nblks(15273600), ro(0)", "EMI_MPU_CTRL=0 1st", "EMI_MPU_CTRL=0 2nd", "RGU rgu_release_rg_dramc_conf_iso:MTK_WDT_DRAMC_CTL(590200f1)", "RGU rgu_release_rg_dramc_iso:MTK_WDT_DRAMC_CTL(590200f1)", "RGU rgu_release_rg_dramc_sref:MTK_WDT_DRAMC_CTL(590200f1)", "[dramc] open boot_para successful !!!", "[dramc] close boot_para successful !!!", "Vm18 = 1800000", "Vcore = 800000", "Vdram = 0", "Vddq = 600000", "Vmddr = 750000", "[EMI] CEN_CONA(0x30103114),CEN_CONF(0x421000),CEN_CONH(0x4040003),CEN_CONK(0x0),CHN_CONA(0x4043010)", "[DRAMC] type = 6", "idme_initialize", "[1600][CH0][RK0][CBT] Best Vref 28 VrefRange 1, Window Min 61 at CA4, Window Sum 364", "[1600][CH0][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (1, 5, 6)", "[1600][CH0][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (1, 5, 8)", "[1600][CH1][RK0][CBT] Best Vref 22 VrefRange 1, Window Min 62 at CA3, Window Sum 370", "[1600][CH1][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (1, 5, 10)", "[1600][CH1][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (1, 5, 8)", "CalibrationResult All Pass.", "[GetDramInforAfterCalByMRR] Vendor 6.", "[GetDramInforAfterCalByMRR] Revision 808.", "[FAST_K] Bypass saving calibration result to emmc", "[3200][CH0][RK0][CBT] Best Vref 28 VrefRange 0, Window Min 60 at CA1, Window Sum 355", "[3200][CH0][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (3, 4, 12)", "[3200][CH0][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (3, 4, 12)", "[3200][CH0][RK0][TX] Best Vref 24 VrefRange 0, Window Min 27 at DQ4, Window Sum 453", "[3200][CH0][RK0][RX] Best Vref B0 = 22, Window Min 36 at DQ7, Window Sum 299", "[3200][CH0][RK0][RX] Best Vref B1 = 22, Window Min 35 at DQ9, Window Sum 290", "[3200][CH1][RK0][CBT] Best Vref 30 VrefRange 0, Window Min 59 at CA1, Window Sum 353", "[3200][CH1][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (3, 4, 16)", "[3200][CH1][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (3, 4, 16)", "[3200][CH1][RK0][TX] Best Vref 22 VrefRange 0, Window Min 27 at DQ9, Window Sum 456", "[3200][CH1][RK0][RX] Best Vref B0 = 20, Window Min 37 at DQ1, Window Sum 301", "[3200][CH1][RK0][RX] Best Vref B1 = 22, Window Min 37 at DQ9, Window Sum 306", "CalibrationResult All Pass.", "[FAST_K] Bypass saving calibration result to emmc", "[3732][CH0][RK0][CBT] Best Vref 30 VrefRange 0, Window Min 59 at CA1, Window Sum 351", "[3732][CH0][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (2, 5, 18)", "[3732][CH0][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (2, 5, 20)", "[3732][CH0][RK0][TX] Best Vref 24 VrefRange 0, Window Min 26 at DQ5, Window Sum 454", "[3732][CH0][RK0][RX] Best Vref B0 = 20, Window Min 30 at DQ5, Window Sum 252", "[3732][CH0][RK0][RX] Best Vref B1 = 20, Window Min 31 at DQ9, Window Sum 254", "[3732][CH1][RK0][CBT] Best Vref 26 VrefRange 0, Window Min 58 at CA3, Window Sum 351", "[3732][CH1][RK0][RXGating] best DQS0 dly(MCK, UI, PI) = (2, 5, 22)", "[3732][CH1][RK0][RXGating] best DQS1 dly(MCK, UI, PI) = (2, 5, 18)", "[3732][CH1][RK0][TX] Best Vref 24 VrefRange 0, Window Min 26 at DQ0, Window Sum 442", "[3732][CH1][RK0][RX] Best Vref B0 = 22, Window Min 31 at DQ1, Window Sum 254", "[3732][CH1][RK0][RX] Best Vref B1 = 22, Window Min 31 at DQ9, Window Sum 258", "CalibrationResult All Pass.", "[FAST_K] Bypass saving calibration result to emmc", "HW channel(0) Rank(0), TA2 pass, pass_cnt:1, err_cnt:0", "HW channel(1) Rank(0), TA2 pass, pass_cnt:2, err_cnt:0", "HW channel(0) Rank(0), TA2 pass, pass_cnt:3, err_cnt:0", "HW channel(1) Rank(0), TA2 pass, pass_cnt:4, err_cnt:0", "Timecost statistic, DDR Calib 246, Memtest 3", "Vcore = 800000", "mt_pll_post_init start...", "mt_pll_post_init done", "starting app fitboot", "In fitboot_task, func = fitboot_task, line = 553", "WITH_USB_DOWNLOAD, func = fitboot_task, line = 555", "enter ext_boot_usb before", "enter ext_boot_usb", "[USB] IP version 0x20180724(U2 IP)", "usbfbtool_init()", "enter fbtool_handler", "[USB] U2 pullup D+", "wait acm_online timeout", "[USB] U2 pullup D-", "exit ext_boot_usb", "check_fastboot_mode start", "mtk_wd_CheckNonResetReg2 mask = 0xf, tmp = 0x0, val = 0x3", "function = target_check_download_key, line = 134", "target_check_download_key GPIO79 val=1 RELEASED", "download_check: check_download_key:0", "function = target_check_download_key, line = 134", "target_check_download_key GPIO79 val=1 RELEASED", "[ANTI-ROLLBACK] lk version has not changed: 4", "struct bootloader_control", "  .magic: 0x42414342", "  .version: 1", "  .nb_slot: 2", "  .recovery_tries_remaining: 0", "  .crc32_le: 2c8b50bc", "  .slot_info[0].priority: 15", "  .slot_info[0].tries_remaining: 0", "  .slot_info[0].successful_boot: 1", "  .slot_info[0].verity_corrupted: 0", "  .slot_info[1].priority: 14", "  .slot_info[1].tries_remaining: 7", "  .slot_info[1].successful_boot: 0", "  .slot_info[1].verity_corrupted: 0", "FEATURE_BOOT_PART not enabled for platform, check_boot_part_and_sync is no-op", "choose first boot partition:uboot_a  , tee choose: tee_a", "verify fit conf sig: uboot_a", "secure ic secure boot should enable!", "sha256,rsa2048,pss", " paddingVerify sign: pass", "secure ic secure boot should enable!", "fit_load_image:702: check kernel-1 integrity: pass", "Dumping in bootimg_ctl: get version: 2", "secure ic secure boot should enable!", "fit_load_image:702: check fdt-1 integrity: pass", "verify fit conf sig: tee_a", "secure ic secure boot should enable!", "sha256,rsa2048,pss", " paddingVerify sign: pass", "secure ic secure boot should enable!", "fit_load_image:702: check tee-1 integrity: pass", "Dumping in tz_ctl: get version: 10", "secure ic secure boot should enable!", "fit_load_image:702: check trustedos-1 integrity: pass", "mmc_rpmb_post_frame, rpmb_cfg->wc = 47", "mmc_rpmb_dump_result RPMB result OK ", "[DRAMC] rank_nr = 1", "0:dram_rank_size:80000000", "0:dram_rank_size:80000000", "[DRAMC] rank_nr = 1", "0:dram_rank_size:80000000", "0:dram_rank_size:80000000", "secure ic secure boot should enable!", "verify fit conf sig: sspm_a", "secure ic secure boot should enable!", "sha256,rsa2048,pss", " paddingVerify sign: pass", "secure ic secure boot should enable!", "fit_load_image:702: check sspm-1 integrity: pass", "Dumping in sspm_ctl: get version: 1", "verify fit conf sig: spmfw_a", "secure ic secure boot should enable!", "sha256,rsa2048,pss", " paddingVerify sign: pass", "secure ic secure boot should enable!", "fit_load_image:702: check spmfw-1 integrity: pass", "Dumping in spmfw_ctl: get version: 1", "[ANTI-ROLLBACK] TEE UBOOT SPM SSPM fuse version: 10, 2, 1, 1", "[ANTI-ROLLBACK] TEE UBOOT SPM SSPM Binary version: 10, 2, 1, 1", "pgd_gdu_disable", "clock monitor disable", "LK run time: 1875781 (us)", "jump to tz", " MPU [LOCK", " MPU [LOCK", "INFO:    [ATF](0)[1.876856]log_enable:1", "INFO:    [ATF](0)[1.877297]BOOT_REASON: -1", "INFO:    [ATF](0)[1.877771]IS_ABNORMAL_BOOT: -1", "INFO:    [ATF](0)[1.878298]CPUxGPT reg(0)", "INFO:    [ATF](0)[1.878761][systimer] CNTCR_REG(0x1905)", "INFO:    [ATF](0)[1.879375]Secondary bootloader is AArch64", "INFO:    [ATF](0)[1.880021]bl31_plat_arch_setup()", "INFO:    [ATF](0)[1.880571]mmap ram_console: illegal addr:0x0, size:0x0", "INFO:    [ATF](0)[1.887788]clear_all_on_mux", "INFO:    [ATF](0)[1.888272]SPM: enable CPC mode", "NOTICE:  [ATF](0)[1.888800]BL31: v1.6(debug):d16fa92a", "NOTICE:  [ATF](0)[1.889392]BL31: Built : 12:34:56, Mar  9 2018", "NOTICE:  [ATF](0)[1.890082]BL31: v1.6(debug):d16fa92a", "NOTICE:  [ATF](0)[1.890674]BL31: Built : 12:34:56, Mar  9 2018", "INFO:    [ATF](0)[1.891363]platform_setup_cpu()", "INFO:    [ATF](0)[1.891891]addr of cci_adb400_dcm_config: 0x0", "INFO:    [ATF](0)[1.892569]addr of sync_dcm_config: 0x0", "INFO:    [ATF](0)[1.893183]mp0_spmc: 0x0", "INFO:    [ATF](0)[1.893635]mp1_spmc: 0x0", "INFO:    [ATF](0)[1.894092][mt_plat_test_init:701] mt_plat_test_init", "INFO:    [ATF](0)[1.894845]mcdi_init_status = 2", "INFO:    [ATF](0)[1.895373][mt_plat_cpu_pm_init:387] - MCDI finished", "INFO:    [ATF](0)[1.896127]md_settle = 24830, settle = 24830", "INFO:    [ATF](0)[1.896795][PMIC] pmic_get_hwcid", "INFO:    [ATF](0)[1.897333]mt_lp_resource_user_register register by SPM, uid = 0", "INFO:    [ATF](0)[1.898218]#@# spm_load_pcm_firmware(422) use spmfw partition for spm_firmware.bin - suspend_dvfs_v1130_v3               ", "INFO:    [ATF](0)[1.900187][spm_boot_init:946] - spm finished", "INFO:    [ATF](0)[1.900865][DEVAPC] devapc_init...", "INFO:    [ATF](0)[1.901426][DEVAPC] clear SRAMROM violation", "INFO:    [ATF](0)[1.902082][DEVAPC] SRAMROM violation is not triggered", "INFO:    [ATF](0)[1.902858][DEVAPC] (Pre)VIO_SHIFT_STA = 0x10000", "INFO:    [ATF](0)[1.903569][DEVAPC] (Post)clear VIO_SHIFT_STA = 0x0", "INFO:    [ATF](0)[1.904312][DEVAPC] clear vio_staus & unmask modules", "INFO:    [ATF](0)[1.905337][DEVAPC] devapc_init done", "INFO:    [ATF](0)[1.905919][DEVAPC] Walk initial permission setting - Infra_peri", "INFO:    [ATF](0)[1.907713][DEVAPC] Walk initial permission setting - Infra_peri...SUCCESS!", "INFO:    [ATF](0)[1.908715][DEVAPC] lock debugsys reg...SUCCESS!", "INFO:    [ATF](0)[1.909425][DEVAPC] Walk initial permission setting - MM", "INFO:    [ATF](0)[1.911342][DEVAPC] Walk initial permission setting - MM...SUCCESS!", "INFO:    [ATF](0)[1.912257][DEVAPC] Walk initial lock setting - Infra_peri", "INFO:    [ATF](0)[1.913075][DEVAPC] Walk initial lock setting - Infra_peri...SUCCESS!", "INFO:    [ATF](0)[1.914012][DEVAPC] Walk initial lock setting - MM", "INFO:    [ATF](0)[1.914745][DEVAPC] Walk initial lock setting - MM...SUCCESS!", "INFO:    [ATF](0)[1.915596][DEVAPC] Walk initial permission setting - MD", "INFO:    [ATF](0)[1.916516][DEVAPC] Walk initial permission setting - MD...SUCCESS!", "INFO:    [ATF](0)[1.917431][DEVAPC] Walk initial permission setting - MM 2nd level protection (SMI_LARB)...SUCCESS!", "INFO:    [ATF](0)[1.918691][DEVAPC] INFRA_APC_CON = 0x1, MM_APC_CON = 0x1, MD_APC_CON = 0x0", "INFO:    [ATF](0)[1.919693][DEVAPC] enter devapc_irq_handler...", "INFO:    [ATF](0)[1.920393][DEVAPC] (Pre)VIO_SHIFT_STA = 0x0", "INFO:    [ATF](0)[1.921061][DEVAPC] violation is not triggered or is clean before", "INFO:    [ATF](0)[1.921954][DEVAPC] Init Done", "INFO:    [ATF](0)[1.922461]BL31: Initializing runtime services", "INFO:    [ATF](0)[1.923150]BL31: Initializing BL32", "E/TC:0   trng_get_random_byte:99 start TRNG", "E/TC:0 0 crypto_init:8 Crypto initialization", "INFO:    [ATF](0)[2.049042]BL31: Preparing for EL3 exit to normal world", "INFO:    [ATF](0)[2.049828]SPSR = 0x3c5", "NOTICE:  [ATF](0)[2.050269]NS-SCR_EL3_EFIN=0x4", "NOTICE:  [ATF](0)[2.050786]S-SCR_EL3_EFIN=0x0", "", "", "U-Boot 2020.10-g8a03234a0e (Mar 09 2018 - 12:34:56 +0000)", "", "CPU:   MediaTek MT8169", "Model: MT8169 AP1 EMMC", "DRAM:  1 GiB", "OP-TEE: revision 3.10 (ff44c811)", "D/TA:  TA_CreateEntryPoint:19 has been called", "D/TA:  TA_OpenSessionEntryPoint:46 has been called", "D/TA:  TA_InvokeCommandEntryPoint:157 called", "D/TA:  TA_InvokeCommandEntryPoint:169 called", "D/TA:  handle_get:138 called", "WDT:   Started with servicing (60s timeout)", "MMC:   mmc@11230000: 0", "idme_initialize", "phase: [map:1fffffffffffe1ff] [maxlen:48] [final:37]", "Final pad delay: 25", "Idme version is 2.x and set related function to V2.x", "In:    serial", "Out:   serial", "Err:   serial", "pl_ram_console_init ram_console pa: 0x0, va:0x0, size: 0x0", "pl_ram_console_init first init", "RAM_CONSOLE wdt status (0x0)=0x0", "<NULL>. already init start: 0x0, size: 0x0, sig: 0x0", "<NULL>. start: 0x0, size: 0x0", "RAM_CONSOLE. lk last status: 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 0x0 ", "RAM_CONSOLE. wdt_status 0x0, fiq_step 0x0, exp_type 0x0", "RAM_CONSOLE. set reboot reason info done", "latch_lastbus_init is not implemented", "Board ID is 21E0041400020025", "amz_uboot_fixup: skip uboot_cfg_table[0]", "amz_uboot_fixup: mediatek_gpio platdata size = 0, cannot set to no_delay", "amz_uboot_fixup: skip uboot_cfg_table[2]", "fdt_fix_up empty", "tmp=0x0 vendor_id=0x0", "panel_get_desc jlt_waterton_ft8201_desc", "panel_waterton_ft8201_power_on ", "Board ID is 21E0041400020025", "mtk_dsi_init ", "tmp=0x0 vendor_id=0x0", "panel_get_desc jlt_waterton_ft8201_desc", "panel_waterton_ft8201_power_on ", "mtk_dsi_set_timing_reg ", "DSI data_rate: 504 Mbps", "UBOOT: dsi mode_flags=0x403 htotal:905 vtotal:1455 pixel_clock:79007", "mtk_dsi_reset ", "mtk_dsi_phy_timing ", "mtk_dsi_config_vdo_timing ", "panel_get_desc_multi ", "tmp=0x0 vendor_id=0x0", "panel_get_desc jlt_waterton_ft8201_desc", "mtk_dsi_set_timing_reg ", "DSI data_rate: 504 Mbps", "UBOOT: dsi mode_flags=0x403 htotal:905 vtotal:1455 pixel_clock:79007", "mtk_dsi_reset ", "mtk_dsi_phy_timing ", "mtk_dsi_config_vdo_timing ", "mtk_dsi_send_init_commands ", "mtk_dsi_init send_init_commands with back scan enabled", "UBOOT: ddp_config disp[800x1280] src[800 1280 0 0]", "mtkfb: mtk_fb_probe: mem start[0x54600000], panel wxh = 800x1280, bpix: 5,", "enable_backlight ", "UBOOT: disp_pwm_clock=0x81010103", "UBOOT: disp_pwm_gpio=0x10", "mtk_disp_pwm_config rate: 124800000 ", "mtk_disp_pwm_config  period_ns: 48076 ", "mtk_disp_pwm_config  duty_ns: 24038", "mtk_disp_pwm_config  period: 2999", "mtk_disp_pwm_config  high_width: 1500", "mtk_disp_pwm_config clk_div: 1, value 98306999", "reset_is_abnormal_boot_in_boot_args: reset is_abnormal_boot to 0", "[mp3318_probe] start", "backlight each channel current set", "error: set each channel current err: -6", "[mp3318_probe] val = 0xffffffff", "[mp3318_probe] IC enabled", "Check Fastboot...", "mtk_wd_CheckNonResetReg2 mask = 0xf, tmp = 0x0, val = 0x3", "parse_dt: Optional 'pmic-shutdown-temp' property not defined.", "parse_i2c_sensors: no i2c sensors configured for this virtual sensor.", "parse_i2c_sensors: no i2c sensors configured for this virtual sensor.", "parse_i2c_sensors: no i2c sensors configured for this virtual sensor.", "parse_i2c_sensors: no i2c sensors configured for this virtual sensor.", "not performing critical check because there wasn't a thermal reboot reason", "Found misc Partition @ 30c00 mmc no = 0 ", "thermal_warning_bmp_gz 000000007f9b9c88", "confid_mode_boot_logo_bmp_gz 000000007f9b8e59", "alexa_logo_splash_bmp_gz 000000007f9b4860", "Check factory reset mode ...", "[Factory Reset] vol_down=0, mute=0", "Net:   Net Initialization Skipped", "No ethernet found.", "arg 0 is idme argc 2", "arg 1 is init argc 2", "idme argc <= 3", "idme_initialize", "idme: pidme_data is not NULL, initialization already completed.", "phase: [map:fffffffffffe1ff] [maxlen:47] [final:36]", "Final pad delay: 24", "switch to partitions #0, OK", "mmc0(part 0) is current device", "", "MMC read: dev # 0, block # 234496, count 65536 ... 65536 blocks read: OK", "", "## Checking Image at 00000000 ...", "   FIT image found", "   FIT description: U-Boot fitImage for Yocto Basic Baseline/5.4/waterton", "    Image 0 (kernel-1)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  OS:           <NULL>", "<NULL>  Load Address: 0x00000000", "<NULL>  Entry Point:  0x00000000", "     Hash algo:    sha256", "     Hash value:   3fb16b20cfcdf3825e2fa7130eb89b8a7a6258b941e6c98255d1296c48940555", "    Image 1 (ramdisk-1)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  OS:           <NULL>", "<NULL>  Load Address: 0x00000000", "<NULL>  Entry Point:  0x00000000", "     Hash algo:    sha256", "     Hash value:   731aca5a026e7d5ae8f5120f485bc9946e4631c0d00825e15b9514f9c92d5a1f", "    Image 2 (fdt-1)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   9c9dfc8dbfe0c8f6aa10cd94cd9ad079236babe62e07f59ee760eabb4ecd0038", "    Image 3 (fdt-2)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   7e208337aeba0ccdce00b1e8b37b5c87837a5ea72d44b9a93e5792e865d3a1e9", "    Image 4 (fdt-3)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   dddb139132577d7ce2e6ebc03b7fce9c1afe92ee773bea84b3463c0b9d35ace4", "    Image 5 (fdt-4)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   4dfb467f1750e66b10fcf84cfd769f33772abf9c32dcda322bd45ad3a872b751", "    Image 6 (fdt-5)", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   5ccf70485a3c463949b98afcc1fb66972397dd7f0b71138f398204567dca2010", "    Default Configuration: 'conf-1'", "    Configuration 0 (conf-1)", "     Description:  Booting Linux kernel with FDT blob on Waterton mt8169 Default", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-1", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   5e46cc931627558a85df3018bda41bf5da9266ffd613efb3e74403c33fbd0f992efd36f6af2cf3d9e07a46d78497fc3d70b7140bccff64fa743272657a8b2c9fa993023e5bb800a329c44d4a15ff258935a9868f81e5faff2eaad5a46a875c15f067905e5366e7f96e273251bbfc14bdbb6c125d0a182c46677f5160755673bb4cd88374d9c26821709539c8da2b146cc98762e49938b03f6a6af0903b0bad0dfab94a8ca7f6b7d828bc638dbac4319d6d3051e8c3398328c3d523b2fdc6a99e2829343215f2e25eebc9aaded4677f2fbdf31ceff8c7336be7f71ac10a41780e8c53a41dc6c301e5c44409d0996dc5e66471de892492ddc136ee01b5847965e9", "    Configuration 1 (waterton-mt8169)", "     Description:  Booting Linux kernel with FDT blob on Waterton mt8169 Default", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-1", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   618d88138b8b43de6441c7fc91c424c8b05ba9574acf7dbad4171005a3bb2a4fc7b57d14d01f3f5cd2b537421efe597c507a709cfaecb1f0bdb3e2737ed387938a8a1b6f698cd9c7340521352dc28b71dfad0e301a52fd60398faf4fcb8ed60d730755ed5a3f05bf25bee31e9f4b7ccd9259a43c63d69c3ef8f87c18b816446cdfea04c07f5ae2f0d5287293f79b9d7240e58c60853489073ac2c3026f2f1578e7455d191ef1394c277c3abeb0096c3183f6f9c2fb844175f8c312bb2da7d4c95f2cde22c4fed055eed4ca147b3c272a1367399b6de3c31ebc5d782506cd3832290a24216b1d7b46b5abec65bc5cbebd4fabc87d0a597ac3810254367bfc2264", "    Configuration 2 (waterton-proto)", "     Description:  Booting Linux kernel with FDT blob on Waterton Proto", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-1", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   11a258da7621ba7c7822f35c9df8afdf0993c8ec2d825d99344c933c0e584f9c92637dd7845b373106426c7c611f821f47083cf7bee639c33a96fa1b553116fdf837958dbfd0bc9ef506d866099e3547c32795fed3535dbf8e324d1d6a5c6a6f5a4c6a13e0db2cbf710b99f567f2d0e96058b4fe444509b3e97ba3f4c83783d9fd5043d1013d95c00d31f03377e8633aca477c2b1ec77d9d83c955704f29391d51e67446c37b76387f2e4dcd2a47e448a5b7009ac83d4f445711711bee17203be2948be2c28b7fef7c47d49bc24d73874ab778700139772998e7876484d7ed3c179f5ff121ae4ccc4db8afe7c176ebf49c9c65fa702d31efd70faf4e79334bfa", "    Configuration 3 (waterton-hvt)", "     Description:  Booting Linux kernel with FDT blob on Waterton hvt", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-2", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   4508de0fea483f05efbbc1d2962092345fa3f143b5d01a631e6c018d55c9786b9620cf16ebc60a28c0e6ac7e40f4d32502a30afbe3763d2968329765ef7fa694bb8de1ada6ab2f9516327ac97b9d41d5fdcfde440b4d56e6db2c26dfb3a0b82e3532d56a16a0aa83621b17e8c1c7b22ba80186cb4f27b5dbb0343add36b97be3c4477b92dd40b89cd99c601507b2dc4fcbaad14d315d287ac5f6d9ee19a3a52a607df57779ef697a0452e582ab591192c76489510a44a599bc86dfb0a502e24e626e7a003ffb6826da582e5c12e54ea2834453a0db5018dab80e6f1506f7c7d45dbe57f4862eb89de2baee8b76e42153560494adac2d07319a813ee79fdd0098", "    Configuration 4 (waterton-evt)", "     Description:  Booting Linux kernel with FDT blob on Waterton evt", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-3", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   18af9eaa300c5252aa04395f0793516a89c8b63982e88dbc9f7f86be16d94fb543e9a0c37a53fdd8dd04dfc8fcef278e4e52c4baf8ba0eca341f75f0e37e6706df4e017586623b68a9c71c35192f688fab1a5b4ed904cfae8fcad347472dfb8f7724b3828a06d812812b84e9f5ebf974f3ce53a9a668b2323dde30c148e8080840d8e5702abba89643aa9f652e5d1124dd644e17343d05d6985667d8a8d7f7c42dd781ac2f2678177388931df2a477d2c2b6f7dd37a17fe1f587c8c96579f0b1a63ea495bb9a97afd8c967b9917424cf31faaec29a7330a59003fd723433c2afb1b37e73fb264543c5aacd6bd7a69bdd2283f14c8f3b93bee77dff2d486387c2", "    Configuration 5 (waterton-dvt)", "     Description:  Booting Linux kernel with FDT blob on Waterton dvt", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-4", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   cf28b50c25a7c8d035b11a0a0f51e912854f5bb6899ed48b145e4a5c74e81fbf0416fb0652f11f27eb84a9466e92a4aae8ffab523a47f26c4729b3a1c3cd60ad41cd1dd5c6255d85210ed7026f52640a08bcc2e3f4aac7b90eb07df5c9afa58d396d5f9b94a8f03257198b5a8ba7c30540dd0d904a88bd70e4cd46128955574b573d5379011dbcb0a2793357e7a09bbf3bd056174c787f5365086f8f9d0a5a6f3c621d374500b8fc9cba5c0d6b17dee4d0ea113230be7ee9c6fcdff538299b558859cbabf37e37e31a706de5b1f7b3f9a2fe07bc053c107e62ccbae259d3dae1c56476dbaeebc2db73e613ebe5dea076425fa8c93000c7b6cf6027a23742689c", "    Configuration 6 (waterton-pvt)", "     Description:  Booting Linux kernel with FDT blob on Waterton pvt", "     Kernel:       kernel-1", "     Init Ramdisk: ramdisk-1", "     FDT:          fdt-5", "     Sign algo:    sha256,rsa2048:fireos-production", "     Sign padding: pss", "     Sign value:   bb0fded9ca29a1526418be0f2a60f685cfdecdcb6b36ebf947662b87f92ac44a574fbe36c83ec0614c71a004ec3ba5b6105c51aa571c00f66750fde77ef03630e17d7f7047f8a7a48f06cb3b0a6f7234a588db84aa3bfd455168d02c4a16d73b6a64d5233c11f75dcd8fdf45d13c1e5b3ae5ab2a660ff2547903948ba1304327e3fe946daa009411ed0369eec044a1c6cb3e80c5873df48b8feae4ac56eb3d9c92ef8514a6d165d5e618bf5a24378ca2b55db81496f4748cafdbb011ffad9ad4a12146eebafddf9c323b8736cc344fed168dae93c411175fc74460794cb6cf2250589a002cfd05b22fffceeb6b05b27de91cccb2d5f3c927c9f5081b3576fb69", "## Checking hash(es) for FIT Image at 00000000 ...", "   Hash(es) for Image 0 (<NULL>): sha256+ ", "   Hash(es) for Image 1 (<NULL>): sha256+ ", "   Hash(es) for Image 2 (<NULL>): sha256+ ", "   Hash(es) for Image 3 (<NULL>): sha256+ ", "   Hash(es) for Image 4 (<NULL>): sha256+ ", "   Hash(es) for Image 5 (<NULL>): sha256+ ", "   Hash(es) for Image 6 (<NULL>): sha256+ ", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "## Loading <NULL> from FIT Image at 00000000 ...", "   Using 'waterton-pvt' configuration", "   Verifying Hash Integrity ... sha256,rsa2048:fireos-production+ OK", "   Trying 'kernel-1' kernel subimage", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  OS:           <NULL>", "<NULL>  Load Address: 0x00000000", "<NULL>  Entry Point:  0x00000000", "     Hash algo:    sha256", "     Hash value:   3fb16b20cfcdf3825e2fa7130eb89b8a7a6258b941e6c98255d1296c48940555", "   Verifying Hash Integrity ... sha256+ OK", "[RollbackProtection] Checking if version 1 is allowed", "D/TA:  TA_InvokeCommandEntryPoint:157 called", "D/TA:  TA_InvokeCommandEntryPoint:160 called", "D/TA:  handle_check:80 called", "E/TA:  rollback_version_check:256 [RollbackProtection] Stored rollback version: 1 for index: 4", "E/TA:  rollback_version_check:273 [RollbackProtection] Candidate version matches stored version", "[RollbackProtection] Version 1 is allowed to boot", "D/TA:  TA_InvokeCommandEntryPoint:157 called", "D/TA:  TA_InvokeCommandEntryPoint:163 called", "D/TA:  handle_lock:119 has been called", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "[FOS_FLAGS] uart disabled in locked production devices", "Unknown command 'query' - try 'help'", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "Found misc Partition @ 30c00 mmc no = 0 ", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "## Loading <NULL> from FIT Image at 00000000 ...", "   Using 'waterton-pvt' configuration", "   Verifying Hash Integrity ... sha256,rsa2048:fireos-production+ OK", "   Trying 'ramdisk-1' ramdisk subimage", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  OS:           <NULL>", "<NULL>  Load Address: 0x00000000", "<NULL>  Entry Point:  0x00000000", "     Hash algo:    sha256", "     Hash value:   731aca5a026e7d5ae8f5120f485bc9946e4631c0d00825e15b9514f9c92d5a1f", "   Verifying Hash Integrity ... sha256+ OK", "   Loading <NULL> from 0x00000000 to 0x00000000", "## Loading <NULL> from FIT Image at 00000000 ...", "   Using 'waterton-pvt' configuration", "   Verifying Hash Integrity ... sha256,rsa2048:fireos-production+ OK", "   Trying 'fdt-5' fdt subimage", "<NULL>  Description:  <NULL>", "<NULL>  Type:         <NULL>", "<NULL>  Compression:  <NULL>", "<NULL>  Data Start:   0x00000000", "<NULL>  Data Size:    0 Bytes = 0 Bytes", "<NULL>  Architecture: <NULL>", "<NULL>  Load Address: 0x00000000", "     Hash algo:    sha256", "     Hash value:   5ccf70485a3c463949b98afcc1fb66972397dd7f0b71138f398204567dca2010", "   Verifying Hash Integrity ... sha256+ OK", "   Loading <NULL> from 0x00000000 to 0x00000000", "   Booting using the fdt blob at 0x000000", "append_device_tree_bootargs: append cmdline orpheusboot.bootreason=power_key wdt_sta=0x0  orpheusboot.arb_enabled=1  orpheusboot.secboot_enabled=1 orpheusboot.prod_device=1  orpheusboot.kernel_unlocked=false  orpheusboot.boot_mode=normal  orpheusboot.dm_verity_off=n  orpheusboot.ro   Loading Kernel Image", "## initrd_high = 0xffffffffffffffff, copy_to_ram = 0", "   ramdisk load start = 0x00000000, ramdisk load end = 0x00000000", "   Using Device Tree in place at 0000000000000000, end 0000000000000000", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "memory size: 0x0000000080000000", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "[amzn_unlock] No signed unlock code", "[amzn_unlock] No one-time-unlock code", "Board ID is 21E0041400020025", "enable_correct_hardware_config_in_dt: Using bitfield (40) to select hardware config", "enable_correct_hardware_config_in_dt: Using bitfield (04) to select hardware config", "enable_correct_hardware_config_in_dt: Found (ti-amp), modifying 2 props", "on_fdt_device_node_property_changed empty", "on_fdt_device_node_property_changed empty", "enable_correct_hardware_config_in_dt: Using bitfield (00) to select hardware config", "E/TA:  TA_InvokeCommandEntryPoint:596 tee_version=10 uboot_version=2 spm_version=1 sspm_version=1", "Rollback versions updated.", "", "Starting kernel ...", "", "INFO:    [ATF](0)[5.591449]clear_all_on_mux", "INFO:    [ATF](0)[5.591933]SPM: enable CPC mode", "INFO:    [ATF](0)[5.592461]save kernel info", "NOTICE:  [ATF](0)[5.592946]Kernel is 32Bit", "INFO:    [ATF](0)[5.593420]BL3-1: Preparing for EL3 exit to normal world, Kernel", "INFO:    [ATF](0)[5.594303]BL3-1: Next image spsr = 0x1da", "INFO:    [ATF](0)[5.594938]el3_exit", "[    0.000000] Booting Linux on physical CPU 0x0", "[    0.000000] Linux version 5.4.86 (oe-user@oe-host) (arm-poky-linux-gnueabi-gcc (GCC) 11.2.0, GNU ld (GNU Binutils) 2.38.20220313) #1 SMP PREEMPT Fri Mar 9 12:34:56 UTC 2018", "[    0.000000] CPU: ARMv7 Processor [411fd050] revision 0 (ARMv7), cr=10c5383d", "[    0.000000] CPU: div instructions available: patching division code", "[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache", "[    0.000000] OF: fdt: Machine model: Waterton pvt", "[    0.000000] earlycon: uart8250 at MMIO32 0x11002000 (options '')", "[    0.000000] printk: bootconsole [uart8250] enabled", "[    0.000000] Memory policy: Data cache writealloc", "[    0.000000] OF: reserved mem: initialized node reserve-memory-sspm_share, compatible id mediatek,reserve-memory-sspm_share", "[    0.000000] Reserved memory: created CMA memory pool at 0xbc000000, size 64 MiB", "[    0.000000] OF: reserved mem: initialized node acenna_reserved, compatible id shared-dma-pool", "[    0.000000] Reserved memory: created CMA memory pool at 0x6b000000, size 92 MiB", "[    0.000000] OF: reserved mem: initialized node secure-carveout, compatible id shared-secure-pool", "[    0.000000] cma: Reserved 16 MiB at 0xbb000000", "[    0.000000] psci: probing for conduit method from DT.", "[    0.000000] psci: PSCIv1.1 detected in firmware.", "[    0.000000] psci: Using standard PSCI v0.2 function IDs", "[    0.000000] psci: Trusted OS migration not required", "[    0.000000] psci: SMC Calling Convention v1.1", "[    0.000000] percpu: Embedded 21 pages/cpu s53644 r8192 d24180 u86016", "[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 511500", "[    0.000000] Kernel command line: console=tty0 console=ttyS0,921600n1 earlycon=uart8250,mmio32,0x11002000 vmalloc=496M rootwait ro init=/sbin/init root=/dev/mmcblk0p15 cgroup.memory=nokmem boot_reason=0 orpheusboot.bootreason=power_key wdt_sta=0x0  orpheusboot.arb_enabled=1  orpheusboot.secboot_enabled=1 orpheusboot.prod_device=1  orpheusboot.kernel_unlocked=false  orpheusboot.boot_mode=normal  orpheusboot.dm_verity_off=n  orpheusboot.root_rw=n  orpheusboot.slot_suffix=_a  printk.disable_uart=1", "[    0.000000] Dentry cache hash table entries: 65536 (order: 6, 262144 bytes, linear)", "[    0.000000] Inode-cache hash table entries: 32768 (order: 5, 131072 bytes, linear)", "[    0.000000] mem auto-init: stack:off, heap alloc:on, heap free:off", "[    0.000000] Memory: 1812548K/2050680K available (14336K kernel code, 1150K rwdata, 8936K rodata, 1024K init, 1256K bss, 62004K reserved, 176128K cma-reserved, 1383360K highmem)", "[    0.000000] random: get_random_u32 called from __kmem_cache_create+0x44/0x580 with crng_init=0", "[    0.000000] SLUB: HWalign=64, Order=0-3, MinObjects=0, CPUs=6, Nodes=1", "[    0.000000] ftrace: allocating 45511 entries in 89 pages", "[    0.000000] rcu: Preemptible hierarchical RCU implementation.", "[    0.000000] rcu: \tRCU event tracing is enabled.", "[    0.000000] \tTasks RCU enabled.", "[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 25 jiffies.", "[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16", "[    0.000000] GICv3: GIC: Using split EOI/Deactivate mode", "[    0.000000] GICv3: 480 SPIs implemented", "[    0.000000] GICv3: 0 Extended SPIs implemented", "[    0.000000] GICv3: Distributor has no Range Selector support", "[    0.000000] GICv3: 16 PPIs implemented", "[    0.000000] GICv3: no VLPI support, no direct LPI support", "[    0.000000] GICv3: CPU0: found redistributor 0 region 0:0x0c040000", "[    0.000000] rcu: \tOffload RCU callbacks from CPUs: (none).", "[    0.000000] arch_timer: cp15 timer(s) running at 13.00MHz (phys).", "[    0.000000] clocksource: arch_sys_counter: mask: 0xffffffffffffff max_cycles: 0x2ff89eacb, max_idle_ns: 440795202429 ns", "[    0.000003] sched_clock: 56 bits at 13MHz, resolution 76ns, wraps every 4398046511101ns", "[    0.001047] Switching to timer-based delay loop, resolution 76ns", "[    0.003077] Console: colour dummy device 80x30", "[    0.004169] printk: console [tty0] enabled", "[    0.004718] mboot_params: FATAL:OF not found property in dts", "[    0.005462] mboot_params: using dram:0x54400000", "[    0.006065] mboot_params: buffer start: 0xe1043000, size: 0x10000", "[    0.007197] pmic & external buck: 0x0", "[    0.007682] mboot_params: CPU notifier status: 0, 0, 0x0, 0", "[    0.008415] mboot_params: CPU HPS footprint: 0, 0x0, 0, 0", "[    0.009125] mboot_params: last init function: 0x0", "[    0.010039] Calibrating delay loop (skipped), value calculated using timer frequency.. 26.00 BogoMIPS (lpj=52000)", "[    0.011405] pid_max: default: 32768 minimum: 301", "[    0.012149] LSM: Security Framework initializing", "[    0.012850] Smack:  Initializing.", "[    0.013288] Smack:  IPv6 port labeling enabled.", "[    0.013930] Mount-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)", "[    0.014896] Mountpoint-cache hash table entries: 1024 (order: 0, 4096 bytes, linear)", "[    0.016559] CPU: Testing write buffer coherency: ok", "[    0.017460] CPU0: thread 0, cpu 0, socket 0, mpidr 81000000", "[    0.018563] Setting up static identity map for 0x40100000 - 0x40100060", "[    0.019494] rcu: Hierarchical SRCU implementation.", "[    0.023147] BOOTPROF: lk=1845, bl2ext=0 ,uboot=3226, logo=0, atf=0, gz=0", "[    0.024122] BOOTPROF:        24.117922: ON (TH:15)", "[    0.025247] init_get_max_DRAM_size done. phone_dram_sz: 0x0, kernel_mem_sz: 0x80000000", "[    0.026297] 'atag,devinfo' is not found", "[    0.026812] Amazon: life cycle reasons driver init", "[    0.027757] smp: Bringing up secondary CPUs ...", "[    0.028855] GICv3: CPU1: found redistributor 100 region 0:0x0c060000", "[    0.028883] CPU1: thread 0, cpu 1, socket 0, mpidr 81000100", "[    0.029455] GICv3: CPU2: found redistributor 200 region 0:0x0c080000", "[    0.029476] CPU2: thread 0, cpu 2, socket 0, mpidr 81000200", "[    0.030018] GICv3: CPU3: found redistributor 300 region 0:0x0c0a0000", "[    0.030036] CPU3: thread 0, cpu 3, socket 0, mpidr 81000300", "[    0.030559] GICv3: CPU4: found redistributor 400 region 0:0x0c0c0000", "[    0.030577] CPU4: thread 0, cpu 4, socket 0, mpidr 81000400", "[    0.031115] GICv3: CPU5: found redistributor 500 region 0:0x0c0e0000", "[    0.031133] CPU5: thread 0, cpu 5, socket 0, mpidr 81000500", "[    0.031224] smp: Brought up 1 node, 6 CPUs", "[    0.039617] SMP: Total of 6 processors activated (156.00 BogoMIPS).", "[    0.040442] CPU: All CPU(s) started in HYP mode.", "[    0.041049] CPU: Virtualization extensions available.", "[    0.041771] CPU5: update max cpu_capacity 1024", "[    0.042307] devtmpfs: initialized", "[    0.050060] CPU3: update max cpu_capacity 1024", "[    0.062167] VFP support v0.3: implementor 41 architecture 3 part 40 variant 5 rev 2", "[    0.063574] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 7645041785100000 ns", "[    0.064894] futex hash table entries: 2048 (order: 5, 131072 bytes, linear)", "[    0.069969] pinctrl core: initialized pinctrl subsystem", "[    0.071236] NET: Registered protocol family 16", "[    0.072922] DMA: preallocated 256 KiB pool for atomic coherent allocations", "[    0.074165] audit: initializing netlink subsys (disabled)", "[    0.075022] audit: type=2000 audit(0.072:1): state=initialized audit_enabled=0 res=1", "[    0.076072] cpuidle: using governor menu", "[    0.077967] minirdump: [DT] reserved 0x544f0000+0x10000->(ptrval)", "[    0.106912] ", "[    0.106912]  MTK_SIP_KERNEL_WDT - 0x(ptrval)", "[    0.107690] ", "[    0.107690]  atf_aee_debug_virt_addr = 0x(ptrval)", "[    0.108537] mrdump_panic_init: Full ramdump disabled, version  not matched.", "[    0.109469] BOOTPROF:       109.464307:initcall: mrdump_panic_init    31.507307ms", "[    0.111023] printk: console [pstore-1] enabled", "[    0.111613] pstore: Registered ramoops as persistent store backend", "[    0.112428] ramoops: using 0x20000@0x54410000, ecc: 0", "[    0.177989] BOOTPROF:       177.983230:initcall: of_platform_default_populate_init    67.496693ms", "[    0.186490] cryptomgr_test (48) used greatest stack depth: 6380 bytes left", "[    0.187965] cryptd: max_cpu_qlen set to 1000", "[    0.191693] mtk-dvfsrc 10012000.dvfsrc: not dvfsrc bring up", "[    0.192435] mtk-dvfsrc 10012000.dvfsrc: no dvfsrc flag", "[    0.193115] mtk-dvfsrc 10012000.dvfsrc: no dvfsrc vmode", "[    0.201160] iommu: Default domain type: Translated ", "[    0.202836] [MDP]cmdq_init CMDQ driver init begin", "[    0.203900] [MDP]CMDQ driver late init begin", "[    0.204469] [MDP]mdp_late_init begin", "[    0.204943] [MDP]mdp_late_init end", "[    0.205572] [MDP]CMDQ driver init end", "[    0.206360] SCSI subsystem initialized", "[    0.207023] usbcore: registered new interface driver usbfs", "[    0.207795] usbcore: registered new interface driver hub", "[    0.208571] usbcore: registered new device driver usb", "[    0.209316] mc: Linux media interface: v0.10", "[    0.209900] videodev: Linux video capture interface: v2.00", "[    0.210679] power_supply_init_attrs: Property 78 skipped because is is missing from power_supply_attrs", "[    0.211925] power_supply_init_attrs: Property 79 skipped because is is missing from power_supply_attrs", "[    0.213165] EDAC MC: Ver: 3.0.0", "[    0.215450] nvmem_mtk_devinfo: atag,devinfo is not found", "[    0.216172] nvmem_mtk_devinfo: parse devinfo failed", "[    0.217131] Advanced Linux Sound Architecture Driver Initialized.", "[    0.218341] Bluetooth: Core ver 2.22", "[    0.218839] NET: Registered protocol family 31", "[    0.219428] Bluetooth: HCI device and connection manager initialized", "[    0.220289] Bluetooth: HCI socket layer initialized", "[    0.220938] Bluetooth: L2CAP socket layer initialized", "[    0.221615] Bluetooth: SCO socket layer initialized", "[    0.222273] NetLabel: Initializing", "[    0.222724] NetLabel:  domain hash size = 128", "[    0.223299] NetLabel:  protocols = UNLABELED CIPSOv4 CALIPSO", "[    0.224099] NetLabel:  unlabeled traffic allowed by default", "[    0.225642] clocksource: Switched to clocksource arch_sys_counter", "[    0.296693] BOOTPROF:       296.682076:initcall: tracer_init_tracefs    70.210923ms", "[    0.298029] VFS: Disk quotas dquot_6.6.0", "[    0.298604] VFS: Dquot-cache hash table entries: 1024 (order 0, 4096 bytes)", "[    0.307122] thermal_sys: Registered thermal governor 'step_wise'", "[    0.309026] NET: Registered protocol family 2", "[    0.310543] IP idents hash table entries: 8192 (order: 4, 65536 bytes, linear)", "[    0.312043] tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 6144 bytes, linear)", "[    0.313169] TCP established hash table entries: 4096 (order: 2, 16384 bytes, linear)", "[    0.314247] TCP bind hash table entries: 4096 (order: 3, 32768 bytes, linear)", "[    0.315219] TCP: Hash tables configured (established 4096 bind 4096)", "[    0.316138] UDP hash table entries: 256 (order: 1, 8192 bytes, linear)", "[    0.317013] UDP-Lite hash table entries: 256 (order: 1, 8192 bytes, linear)", "[    0.318055] NET: Registered protocol family 1", "[    0.318651] NET: Registered protocol family 44", "[    0.319436] Unpacking initramfs...", "[    0.804957] Freeing initrd memory: 11224K", "[    0.805545] BOOTPROF:       805.539385:initcall: populate_rootfs   486.277539ms", "[    0.811588] Initialise system trusted keyrings", "[    0.812329] workingset: timestamp_bits=14 max_order=19 bucket_order=5", "[    0.819502] squashfs: version 4.0 (2009/01/31) Phillip Lougher", "[    0.820541] fuse: init (API version 7.31)", "[    0.845420] BOOTPROF:       845.414001:initcall: jent_mod_init    22.611923ms", "[    0.846381] Key type asymmetric registered", "[    0.846927] Asymmetric key parser 'x509' registered", "[    0.847682] bounce: pool size: 64 pages", "[    0.848221] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 246)", "[    0.849230] io scheduler mq-deadline registered", "[    0.849845] io scheduler kyber registered", "[    0.861139] [clk_mt8169_mcu_probe] start", "[    0.861742] [clk_mt8169_mcu_probe] end", "[    0.862293] [clk_mt8169_top_probe] start", "[    0.870895] [clk_mt8169_top_probe] end", "[    0.871471] [clk_mt8169_infra_ao_probe] start", "[    0.887160] [clk_mt8169_infra_ao_probe] end", "[    0.887821] [clk_mt8169_apmixed_probe] start", "[    0.889876] [clk_mt8169_apmixed_probe] end", "[    0.891298] BOOTPROF:       891.293232:initcall: clk_mt8169_init    30.196231ms", "[    0.892603] get clk [0]: clk26m ok", "[    0.903193] mt-freqhopping 1000ce00.fhctl: FHCTL driver probe start", "[    0.904168] mt-freqhopping 1000ce00.fhctl: FHCTL Init Done", "[    0.904895] mt-freqhopping 1000ce00.fhctl: pllid_map[0]=-1", "[    0.905620] mt-freqhopping 1000ce00.fhctl: pllid_map[1]=-1", "[    0.906365] mt-freqhopping 1000ce00.fhctl: pllid_map[2]=-1", "[    0.907090] mt-freqhopping 1000ce00.fhctl: pllid_map[3]=-1", "[    0.907815] mt-freqhopping 1000ce00.fhctl: pllid_map[4]=6", "[    0.908528] mt-freqhopping 1000ce00.fhctl: pllid_map[5]=-1", "[    0.909252] mt-freqhopping 1000ce00.fhctl: pllid_map[6]=-1", "[    0.909986] mt-freqhopping 1000ce00.fhctl: pllid_map[7]=-1", "[    0.910711] mt-freqhopping 1000ce00.fhctl: pllid_map[8]=-1", "[    0.911436] mt-freqhopping 1000ce00.fhctl: pllid_map[9]=-1", "[    0.912160] mt-freqhopping 1000ce00.fhctl: pllid_map[10]=-1", "[    0.912896] mt-freqhopping 1000ce00.fhctl: pllid_map[11]=-1", "[    0.913642] mt-freqhopping 1000ce00.fhctl: pllid_map[12]=-1", "[    0.917485] START PWM PROBE!!!", "[    0.918028] PWM PROBE DONE!!!", "[    0.919376] mtk_uart_apdma 10200d80.dma-controller: No clock specified", "[    0.920249] mtk_uart_apdma: probe of 10200d80.dma-controller failed with error -2", "[    0.927326] [scpsys_probe] start", "[    0.928763] [MMDVFS] mtk_mmdvfs_init(),491: mtk_mmdvfs_init: init ++ done", "[    0.928763] ", "[    0.930275] [MMDVFS] mtk_mmdvfs_init(),498: mtk_mmdvfs_init: platform_driver_register  done", "[    0.930275] ", "[    0.932054] (null) SoC detected.", "[    0.934331] Serial: 8250/16550 driver, 2 ports, IRQ sharing disabled", "[    0.936145] printk: console [ttyS0] disabled", "[    0.956895] 11002000.serial: ttyS0 at MMIO 0x11002000 (irq = 49, base_baud = 1625000) is a ST16650V2", "[    0.958171] printk: console [ttyS0] enabled", "[    0.958726] printk: bootconsole [uart8250] disabled", "Starting version 250.4-1-gc3aead5+", "Ignore unknow option: earlycon=uart8250,mmio32,0x11002000 uart8250,mmio32,0x11002000.", "Ignore unknow option: vmalloc=496M 496M.", "Ignore unknow option: rootwait .", "Ignore unknow option: ro .", "Ignore unknow option: root=/dev/mmcblk0p15 /dev/mmcblk0p15.", "Ignore unknow option: cgroup.memory=nokmem nokmem.", "Ignore unknow option: boot_reason=0 0.", "Ignore unknow option: orpheusboot.bootreason=power_key power_key.", "Ignore unknow option: wdt_sta=0x0 0x0.", "Ignore unknow option: orpheusboot.arb_enabled=1 1.", "Ignore unknow option: orpheusboot.secboot_enabled=1 1.", "Ignore unknow option: orpheusboot.prod_device=1 1.", "Ignore unknow option: orpheusboot.kernel_unlocked=false false.", "Ignore unknow option: printk.disable_uart=1 1.", "run platform init hook: /etc/platform-init-hook.sh INIT_INSERT_KERNEL_MODULES", "Found /etc/vendor-mount, disabling vendor overlay mount.", "Found /etc/reserved-block.conf, enabling reserved blocks for userdata", "/dev/block/platform/system_a, /dev/block/platform/vendor_a and /dev/block/platform/userdata are ready now.", "Devices are ready after 2 x 100ms", "run platform init hook: /etc/platform-init-hook.sh INIT_EARLY_BOOT ...", "dm-verity is enabled", "Reserved blocks are already set to a non-zero value: 8062", "run platform init hook: /etc/platform-init-hook.sh INIT_POST_MOUNT_READY ...", "overlay /data directory", "run platform init hook: /etc/platform-init-hook.sh INIT_BEFORE_SWITCH_ROOT ...", "INITRD_TIME 1160 ms", "", "Welcome to Linux!", "", "[  OK  ] Created slice Slice /framework.", "[  OK  ] Created slice Slice /system/getty.", "[  OK  ] Created slice Slice /system/modprobe.", "[  OK  ] Created slice Slice /system/serial-getty.", "[  OK  ] Created slice Slice /system/weston.", "[  OK  ] Created slice User and Session Slice.", "[  OK  ] Started Dispatch Password \u2026ts to Console Directory Watch.", "[  OK  ] Started Forward Password R\u2026uests to Wall Directory Watch.", "[  OK  ] Reached target Remote File Systems.", "[  OK  ] Reached target Slice Units.", "[  OK  ] Reached target Swaps.", "[  OK  ] Listening on Process Core Dump Socket.", "[  OK  ] Listening on initctl Compatibility Named Pipe.", "[  OK  ] Listening on Journal Audit Socket.", "[  OK  ] Listening on Journal Socket (/dev/log).", "[  OK  ] Listening on Journal Socket.", "[  OK  ] Listening on udev Control Socket.", "[  OK  ] Listening on udev Kernel Socket.", "[  OK  ] Listening on User Database Manager Socket.", "         Mounting POSIX Message Queue File System...", "         Mounting Kernel Debug File System...", "         Mounting Kernel Trace File System...", "         Mounting Temporary Directory /tmp...", "         Starting Initialization of disk encryption...", "         Starting Load Kernel Module configfs...", "         Starting Load Kernel Module drm...", "         Starting Load Kernel Module fuse...", "         Starting File System Check on Root Device...", "         Starting Load Kernel Modules...", "         Starting Generate network \u2026ts from Kernel command line...", "         Starting Create Static Device Nodes in /dev...", "         Starting Coldplug All udev Devices...", "[  OK  ] Mounted POSIX Message Queue File System.", "[  OK  ] Mounted Kernel Debug File System.", "[  OK  ] Mounted Kernel Trace File System.", "[  OK  ] Mounted Temporary Directory /tmp.", "[  OK  ] Finished Load Kernel Module configfs.", "[  OK  ] Finished Load Kernel Module drm.", "[  OK  ] Finished Load Kernel Module fuse.", "[  OK  ] Finished File System Check on Root Device.", "[  OK  ] Finished Generate network units from Kernel command line.", "[  OK  ] Finished Create Static Device Nodes in /dev.", "[  OK  ] Finished Load Kernel Modules.", "         Mounting FUSE Control File System...", "         Mounting Kernel Configuration File System...", "         Starting Apply Kernel Variables...", "[  OK  ] Finished Initialization of disk encryption.", "[  OK  ] Mounted FUSE Control File System.", "[  OK  ] Mounted Kernel Configuration File System.", "[  OK  ] Finished Apply Kernel Variables.", "         Starting Journal Service...", "         Starting Remount Root and Kernel File Systems...", "[  OK  ] Started Journal Service.", "[FAILED] Failed to start Remount Root and Kernel File Systems.", "See 'systemctl status systemd-remount-fs.service' for details.", "[  OK  ] Reached target Preparation for Local File Systems.", "         Mounting SWUpdate Temporary Filesystem...", "         Mounting AIPC Socket-Folder Mount To TMPFS...", "         Mounting /var/volatile...", "         Starting Flush Journal to Persistent Storage...", "         Starting Load/Save Random Seed...", "         Starting Rule-based Manage\u2026for Device Events and Files...", "[  OK  ] Mounted SWUpdate Temporary Filesystem.", "[  OK  ] Mounted AIPC Socket-Folder Mount To TMPFS.", "[  OK  ] Mounted /var/volatile.", "[  OK  ] Finished Flush Journal to Persistent Storage.", "[  OK  ] Finished Load/Save Random Seed.", "[  OK  ] Reached target Local File Systems.", "         Starting Create Volatile Files and Directories...", "[  OK  ] Started Rule-based Manager for Device Events and Files.", "[  OK  ] Finished Coldplug All udev Devices.", "[  OK  ] Reached target Hardware activated USB gadget.", "[  OK  ] Found device /dev/dri/card0.", "[  OK  ] Finished Create Volatile Files and Directories.", "         Starting Kepler Storage an\u2026s and device configuration)...", "         Starting Security Manager Service...", "         Starting Service Registrar Service...", "         Starting Load SMACK rules for platform and vendor...", "         Starting Record System Boot/Shutdown in UTMP...", "[  OK  ] Started Timestamping service.", "[  OK  ] Reached target System Time Set.", "[  OK  ] Reached target System Time Synchronized.", "[  OK  ] Finished Record System Boot/Shutdown in UTMP.", "[  OK  ] Reached target Sound Card.", "[  OK  ] Finished Load SMACK rules for platform and vendor.", "[  OK  ] Found device /dev/disk/by-partlabel/persist.", "[  OK  ] Started Service Registrar Service.", "[  OK  ] Found device /dev/disk/by-partlabel/cache.", "[  OK  ] Started Security Manager Service.", "[  OK  ] Started Kepler Storage and\u2026les and device configuration).", "[  OK  ] Found device /dev/uinput.", "[  OK  ] Found device /dev/tty0.", "         Mounting /cache...", "         Mounting /persist...", "         Starting Start kvs_util as\u2026e all the storage databases...", "[  OK  ] Mounted /cache.", "[  OK  ] Mounted /persist.", "[  OK  ] Found device /dev/vcu1.", "[  OK  ] Found device /dev/vcu.", "[  OK  ] Started MDP Daemon.", "[  OK  ] Started DISPPQ.", "[  OK  ] Started VPU Daemon.", "[  OK  ] Reached target System Initialization.", "[  OK  ] Started Trigger process snapshot.", "[  OK  ] Started \"Trigger dev_material\".", "[  OK  ] Started Trigger a custom f\u2026r ErrorRefreshingPackageCache.", "[  OK  ] Started Trigger a custom f\u2026ageManagerRegistrationTimeout.", "[  OK  ] Started Trigger a custom f\u2026temPackageInstallationFailure.", "[  OK  ] Started Watch for changes in RescueOTA path.", "[  OK  ] Started \"Trigger shipmode\".", "[  OK  ] Started Run ACS middleware ATS every 24 hours.", "[  OK  ] Started Chatterbox.", "[  OK  ] Started DeviceMonitorAndReport - v 0.1.4.", "[  OK  ] Started Trigger failure-manager reboot count reset.", "[  OK  ] Started Discard unused blocks once a day.", "[  OK  ] Started \"Run logging remote config every 24 hours.\".", "[  OK  ] Started Periodic health check of logging stack.", "[  OK  ] Started Daily Cleanup of Temporary Directories.", "[  OK  ] Reached target Path Units.", "[  OK  ] Listening on Avahi mDNS/DNS-SD Stack Activation Socket.", "[  OK  ] Listening on D-Bus System Message Bus Socket.", "         Starting SWUpdate socket listener...", "[  OK  ] Listening on SWUpdate socket listener.", "[  OK  ] Reached target Socket Units.", "[  OK  ] Reached target Basic System.", "[  OK  ] Started Acs sensors service.", "         Starting Amazon PictureQuality Service...", "         Starting Validate OTA after switch root...", "         Starting Android Debug Bridge...", "         Starting anti_rollback...", "         Starting Avahi mDNS/DNS-SD Stack...", "         Starting Boot Counter Service...", "no TEE and U-Boot rollback versions on e-Fuse updated", "         Starting commit_rollback_versions...", "spm bootup successfully!", "sspm bootup successfully!", "         Starting DataStore Service...", "         Starting D-Bus System Message Bus...", "no SPM and SSPM rollback version on e-Fuse updated", "         Starting Start event manager...", "         Starting Halo Init Service...", "         Starting IPv6 Packet Filtering Framework...", "         Starting IPv4 Packet Filtering Framework...", "         Starting Lifecycle Manager Service...", "         Starting Log Configuration Service...", "[  OK  ] Started Launch MediaBuffer\u2026ce service for MediaTransform.", "[  OK  ] Started Launch MediaServer service for MediaTransform.", "[  OK  ] Started Launch MediaTransform service.", "[  OK  ] Started mt7663_drv_insmod.", "[  OK  ] Started nvram_daemon.", "[  OK  ] Started Start perfrecoveryd.", "1115 1115 nvram_daemon NVRAM: Total nvram Lid number is 62", "1115 1115 nvram_daemon NVBAK: enter clean boot +++", "1115 1115 nvram_daemon NVBAK: FileOp_RestoreFromBinRegion", "1115 1115 nvram_daemon NVBAK: mtdDevName:/dev/mtd1", "1115 1115 nvram_daemon NVRAM: NVM_GetDeviceInfo : open  /dev/mtd1 fail!!! No such file or directory", "1115 1115 nvram_daemon NVBAK: FileOp_CreateBinRegionBadBlockBitMap get device info error", "1115 1115 nvram_daemon NVBAK: FileOp_RecoveryData:recovery data fail", "1115 1115 nvram_daemon NVRAM: Bin Region Restore to 'data/nvram/' Fail", "1115 1115 nvram_daemon NVRAM: Check FILE_VER in first boot", "1115 1115 nvram_daemon NVRAM: No RestoreFlag", "1115 1115 nvram_daemon NVRAM: FILE_VER is invalid, generate it", "         1115 1115 nvram_daemon NVRAM: NVM_GenerateFileVer: CPY_File_To_NVM=1 ++", "Starting Package Manager Service...", "1115 1115 nvram_daemon NVRAM: Create/Open the file of /data/nvram/APCFG/APRDCL/FILE_VER ", "1115 1115 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1115 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1115 nvram_daemon NVRAM: Fail to open /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1115 nvram_daemon NVRAM: Check FILE_VER", "1115 1124 nvram_daemon NVRAM: NVM_GetFileDesc lid:42", "1115 1124 nvram_daemon NVRAM: Open /data/nvram/APCFG/APRDEB/WIFI,LID:42", "1115 1124 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDEB/WIFI", "1115 1124 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1124 nvram_daemon NVRAM: Error Num Permission denied", "1115 1124 nvram_daemon NVRAM: Error NVM_GetFileDesc open_file_with_dirs file fail: /data/nvram/APCFG/APRDEB/WIFI", "1115 1124 nvram_daemon NVRAM: NVM_ResetFileToDefault : 42 ++", "1115 1124 nvram_daemon NVRAM: NVM_CheckVerFile: 1", "1115 1124 nvram_daemon NVRAM: NVM_GenerateFileVer: CPY_File_To_NVM=1 ++", "1115 1124 nvram_daemon NVRAM: Create/Open the file of /data/nvram/APCFG/APRDCL/FILE_VER ", "1115 1124 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1124 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1124 nvram_daemon NVRAM: Fail to open /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1124 nvram_daemon NVRAM: GenerateFileVer Fail!", "1115 1124 nvram_daemon NVRAM: ResetFileToDefault Failed", "1115 1124 nvram_daemon NVRAM: [wifi] wifi FD -1 rec_size 512 rec_num 1", "1115 1123 nvram_daemon NVRAM: NVM_GetFileDesc lid:1", "1115 1123 nvram_daemon NVRAM: Open /data/nvram/APCFG/APRDEB/BT_Addr,LID:1", "1115 1123 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDEB/BT_Addr", "1115 1123 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1123 nvram_daemon NVRAM: Error Num Permission denied", "1115 1123 nvram_daemon NVRAM: Error NVM_GetFileDesc open_file_with_dirs file fail: /data/nvram/APCFG/APRDEB/BT_Addr", "1115 1123 nvram_daemon NVRAM: NVM_ResetFileToDefault : 1 ++", "1115 1123 nvram_daemon NVRAM: NVM_CheckVerFile: 1", "1115 1123 nvram_daemon NVRAM: NVM_GenerateFileVer: CPY_File_To_NVM=1 ++", "1115 1123 nvram_daemon NVRAM: Create/Open the file of /data/nvram/APCFG/APRDCL/FILE_VER ", "1115 1123 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1123 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1123 nvram_daemon NVRAM: Fail to open /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1123 nvram_daemon NVRAM: GenerateFileVer Fail!", "1115 1123 nvram_daemon NVRAM: ResetFileToDefault Failed", "1115 1123 nvram_daemon NVRAM: Read NVRAM fails 9", "1115 1123 nvram_daemon NVRAM: NVM_CloseFileDesc ++", "1115 1125 nvram_daemon NVRAM: [NVRAM Daemon]eth info lid 61 ++", "1115 1125 nvram_daemon NVRAM: NVM_GetFileDesc lid:61", "1115 1125 nvram_daemon NVRAM: Open /data/nvram/APCFG/APRDEB/ETHERNET,LID:61", "1115 1125 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDEB/ETHERNET", "1115 1125 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1125 nvram_daemon NVRAM: Error Num Permission denied", "1115 1125 nvram_daemon NVRAM: Error NVM_GetFileDesc open_file_with_dirs file fail: /data/nvram/APCFG/APRDEB/ETHERNET", "1115 1125 nvram_daemon NVRAM: NVM_ResetFileToDefault : 61 ++", "1115 1125 nvram_daemon NVRAM: NVM_CheckVerFile: 1", "1115 1125 nvram_daemon NVRAM: NVM_GenerateFileVer: CPY_File_To_NVM=1 ++", "1115 1125 nvram_daemon NVRAM: Create/Open the file of /data/nvram/APCFG/APRDCL/FILE_VER ", "1115 1125 nvram_daemon NVRAM: Create the dir path of /data/nvram/APCFG/APRDCL/FILE_VER", "1115 1125 nvram_daemon NVRAM: mkdir error! Permission denied", "1115 1125 nvram_daemon NVRAM: Fail to open /data/nvram/APCFG/APRDCL/FILE_VER", "[1115 1125 nvram_daemon NVRAM: GenerateFileVer Fail!", "  OK  ] 1115 1125 nvram_daemon NVRAM: ResetFileToDefault Failed", "Started Launch PlayerServi\u2026 mediacontroller/mediasession.[mdpd] fread /proc/device-tree/vcu@1/compatible, str=mediatek,mt8169-vcu", "", "1115 1125 nvram_daemon NVRAM: [NVRAM Daemon] eth info FID -1 rec_size 64 rec_num 1", "[NVRAM Daemon] read eth offset(0) data fail! error:Bad file descriptor", "[NVRAM Daemon] read eth mac is ", "mdpd without fuse", "[NVRAM Daemon] read eth mac from nvram is not NULL. dest_mac: ", "[NVRAM Daemon] before write to eth driver , the mac is ", "sscanf failed", "1115 1115 nvram_daemon NVRAM: Init_AllThreads_In_Nvram done.", "1115 1115 nvram_daemon NVRAM: NVRAM daemon sync start !", "maps file.shmem_length 1204224 end_addr 3069747200 start_addr 3068542976", "mdpd: shmem_length=1204224, shmem=0xb6e64000", "         Starting Launch sensor framework service...", "         Starting Set transient hostname...", "         Starting Stem Manager...", "1115 1115 nvram_daemon NVRAM: NVRAM daemon sync end !", "         Starting User Login Management...", "         Starting Permit User Sessions...", "         Starting TEE Supplicant...", "[8.893375][1083][D][LIBPQ]:[PQCust] libpq_cust_base.so absent, libpq_cust.so OK", "         Starting Start the smart touch logger...", "The firmware version is 0.2.13", "[mdpd] create_rt_thread, line:247", "[mdpd] receiver arg 0", "         Starting User Manager service...", "[  OK  ] Started trigger watchdog to detect system hang.", "         Starting Enable ZRAM swap...", "[  OK  ] Started D-Bus System Message Bus.", "[  OK  ] Finished anti_rollback.", "[  OK  ] Finished IPv6 Packet Filtering Framework.", "[  OK  ] Finished IPv4 Packet Filtering Framework.", "[  OK  ] Finished Permit User Sessions.", "[  OK  ] Reached target Preparation for Network.", "[  OK  ] Stopped Android Debug Bridge.", "         Starting Android Debug Bridge...", "         Starting Launch AudioServer...", "[  OK  ] Started Getty on tty1.", "[  OK  ] Started Serial Getty on ttyS0.", "[  OK  ] Reached target Login Prompts.", "         Starting Smartbox Daemon...", "[  OK  ] Started Weston Wayland Compositor.", "         Starting Animation service...", "[  OK  ] Started Halo Init Service.", "[  OK  ] Finished Enable ZRAM swap.", "[  OK  ] Started Avahi mDNS/DNS-SD Stack.", "         Starting User Database Manager...", "[  OK  ] Started Start the smart touch logger.", "[  OK  ] Stopped Android Debug Bridge.", "         Starting Android Debug Bridge...", "[  OK  ] Stopped Android Debug Bridge.", "         Starting Android Debug Bridge...", "[  OK  ] Started Halo Provision Daemon.", "[  OK  ] Finished commit_rollback_versions.", "[  OK  ] Stopped Android Debug Bridge.", "         Starting Android Debug Bridge...", "[  OK  ] Started Stem Manager.", "vpud without fuse", "open /dev/vcu fd: 3, retry:0", "[vpud] unused b6f20000(-1225654272) shmem_start b6e39000(-1226600448), ret:2", "[vpud] shmem_end b6f29000(-1225617408) shmem_start b6e39000(-1226600448), ret:2", "[vpud] vdec_get_addr b6e3bba8 446976 b6e3b5a4 1536 b6e3a3a4 4608 ", "[vpud] venc_get_addr b6ea99c0 21120 b6ea96c0 768 b6ea8dc0 2304 ", "[vpud] shmem_end b6f29000(-1225617408) shmem_start b6e39000(-1226600448) size 983040", "[vpud]remap_shmem, shmem:0xb6e39000, shmem_length:983040", "[vpud] shmem_end b6f29000 shmem_start b6e39000 size 983040", "[  OK  ] Stopped Android Debug Bridge.", "[  OK  ] Started Android Debug Bridge.", "chip name:Waterton pvt", "Can not get the chip name !", "vdec_service_init() size:208 ->", "vdec_codec_service_init() block mode", "vdec_service_init() <-", "vdec_service_entry(), TID = 1244", "venc_codec_service_init()", "venc service entry TID = 1246", "[vpud] receiver created", "[vpud] receiver created", "[VPUD] u4EnableWatchDog: 0", "VPU-The firmware version is 0.2.14", "[vpud] vdec_log_info,line:220", " -- send_init_fin", "[watchdogd] watchdogd started!", "[  OK  ] Started TEE Supplicant.", "[  OK  ] Started Amazon PictureQuality Service.", "[  OK  ] Finished Start kvs_util as\u2026ate all the storage databases.", "[  OK  ] Started ACS Metric Daemon.", "         Starting Start the input m\u2026n that manages input events...", "[  OK  ] Started Animation service.", "[  OK  ] Finished Validate OTA after switch root.", "         Starting Hub Broker...", "[  OK  ] Started Launch sensor framework service.", "[  OK  ] Started Start event manager.", "         Starting Acs power service...", "         Starting Acs thermal service...", "[  OK  ] Started Start ACS middleware amakit service.", "[  OK  ] Started Start ACS middleware ATS.", "         Starting Device Messaging Service...", "         Starting location.service...", "[  OK  ] Started Minerva Metrics Service.", "         Starting Light Service to \u2026l backlight and LED devices...", "         Starting Start ACS middleware network manager service...", "[  OK  ] Started Time service.", "[  OK  ] Started Package Manager Service.", "         Starting Start PuffinApp...", "[  OK  ] Started Lifecycle Manager Service.", "[  OK  ] Started Device-wide idle state manager.", "         Starting Start UCC...", "[  OK  ] Started Hub Broker.", "[  OK  ] Started Acs thermal service.", "[  OK  ] Started location.service.", "[  OK  ] Started User Database Manager.", "[  OK  ] Started Halo BSSID Scan.", "         Starting Load Kernel Module drm...", "[  OK  ] Finished Load Kernel Module drm.", "[  OK  ] Finished Set transient hostname.", "[  OK  ] Started Smartbox Daemon.", "         Starting ACR file enroller daemon...", "[  OK  ] Started Start UCC.", "[  OK  ] Started User Login Management.", "[  OK  ] Created slice User Slice of UID 108.", "         Starting User Runtime Directory /run/user/108...", "[  OK  ] Finished User Runtime Directory /run/user/108.", "         Starting User Manager for UID 108...", "[  OK  ] Started Start PuffinApp.", "         Starting Gadgets daemon wh\u2026ntrol manager functionality...", "         Starting MRM Service for Puffin...", "[  OK  ] Finished Boot Counter Service.", "[  OK  ] Stopped Launch sensor framework service.", "         Starting Launch sensor framework service...", "[  OK  ] Stopped Acs sensors service.", "[  OK  ] Started Acs sensors service.", "[  OK  ] Started Gadgets daemon whi\u2026control manager functionality.", "[  OK  ] Started Start ACS middleware network manager service.", "[  OK  ] Started User Manager for UID 108.", "[  OK  ] Started Session c1 of User graphic.", "[  OK  ] Started Start provisionerd application.", "         Starting Start ACS middleware OTA daemon...", "[  OK  ] Started Start asset manage\u2026 and ww models for Puffin-app.", "         Starting Background Work Manager Service...", "         Starting Start SmartHome D\u2026ntrols through Echo devices...", "[  OK  ] Started Service to enable \u2026functionality on Echo devices.", "[  OK  ] Started MRM Service for Puffin.", "", "Vega 4.0.0 amazon-2f124f67d9e116af ttyS0", "", "amazon-2f124f67d9e116af login: [watchdogd] wakeup to kick watchdog!"];
+const logPre = document.getElementById('logPre');
+const logSearch = document.getElementById('logSearch');
+const logStatus = document.getElementById('logStatus');
+
+function escHtml(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderLog(query, isRegex=false) {
+  let rx = null;
+  if (query) {
+    try { rx = new RegExp(isRegex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'); }
+    catch { rx = null; }
+  }
+  const out = [];
+  let count = 0;
+  for (let i = 0; i < BOOT_LINES.length; i++) {
+    const raw = BOOT_LINES[i];
+    if (rx) {
+      rx.lastIndex = 0;
+      if (!rx.test(raw)) continue;
+    }
+    count++;
+    let safe = escHtml(raw);
+    if (rx) {
+      rx.lastIndex = 0;
+      safe = safe.replace(rx, m => `<span class="log-hl">${m}</span>`);
+    }
+    out.push(`<span class="log-ln">${i+1}</span>${safe}`);
+  }
+  logPre.innerHTML = out.join('\n') || '<span style="color:#94a3b8;">No matching lines.</span>';
+  logStatus.textContent = `${count.toLocaleString()} / ${BOOT_LINES.length.toLocaleString()} lines`;
+}
+
+renderLog('');
+logSearch.addEventListener('input', () => {
+  document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+  renderLog(logSearch.value.trim(), false);
+});
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.querySelectorAll('.chip').forEach(c => c.classList.remove('active'));
+    chip.classList.add('active');
+    const q = chip.dataset.q;
+    logSearch.value = '';
+    renderLog(q, Boolean(q));
+  });
+});
+document.getElementById('copyLogBtn').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(BOOT_LINES.join('\n'));
+    const b = document.getElementById('copyLogBtn');
+    b.textContent = 'Copied!';
+    setTimeout(() => b.textContent = 'Copy Log', 1500);
+  } catch {}
+});
+</script>
+</body>
+</html>
